@@ -60,3 +60,17 @@ if err := uitest.CheckFirstScreen(viewport, full, ui.Rect{W: 500, H: 488}, ui.Ro
     t.Fatal(err)
 }
 ```
+
+## Optional visual review
+
+Call `uitest.SaveThemeSnapshots(tester, os.Getenv("PREVIEW_DIR"), "toolbar", initialDark)`
+and check the returned error. An empty directory skips capture. Inspect the
+light and dark PNGs for contrast and layout. Pass the current tester theme
+for restoration. Each capture advances simulated time by one second, so use
+a stable fixture for countdowns or other time-sensitive states.
+
+## Headless validation
+
+Run `CGO_ENABLED=0 go test -count=1 ./...`, then
+`go test -race -count=1 ./...` and `go vet ./...`.
+In application modules declaring the MyGo tool, also run `go tool mygo vet .`.
