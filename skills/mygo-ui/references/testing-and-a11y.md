@@ -67,7 +67,11 @@ Call `uitest.SaveThemeSnapshots(tester, os.Getenv("PREVIEW_DIR"), "toolbar", ini
 and check the returned error. An empty directory skips capture. Inspect the
 light and dark PNGs for contrast and layout. Pass the current tester theme
 for restoration. Each capture advances simulated time by one second, so use
-a stable fixture for countdowns or other time-sensitive states.
+a stable fixture for countdowns or other time-sensitive states. For golden
+comparisons, advance finite animations to their endpoint before capture.
+Light and dark are captured one simulated second apart. For a looping
+indicator or a specific transition frame, render a fixed progress value in
+the fixture so both themes show the same phase.
 
 ## Headless validation
 
