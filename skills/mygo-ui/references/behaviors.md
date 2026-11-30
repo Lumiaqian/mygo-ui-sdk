@@ -64,3 +64,12 @@ Headless `RoleRadioGroup` + `FocusGroup(orient)` container for custom swatch row
 ## 7. `behaviors.ShouldDismiss`
 
 Checks `Escape` (optionally suppressed while `c.FocusTakesText()`) and `surface.PressedOutside()`, returning `(dismissed, reason)`.
+
+### Multi-state floating controls
+
+Reserve a fixed slot for each persistent action across countdown, audio,
+busy, and pre/post-export states. Give it the same key and position when
+its icon or label changes. Keep status text in a separate slot. Check bounds
+for persistent controls across transitions and exercise arrow keys on the
+enabled actions. If a focused action disappears, move focus to a named,
+enabled neighbor and check the next arrow press.
