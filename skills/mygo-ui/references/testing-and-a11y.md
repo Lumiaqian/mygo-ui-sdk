@@ -47,3 +47,16 @@ APIs, inject a copy callback and capture its argument in the test.
 `ui.NewTester` supplies a headless host. An off-main-thread
 `mygo.RunOnMain` waits for the native event loop, so exercise that path in
 a native integration test with a running loop.
+
+## First-screen controls
+
+Render independent testers at the default window size and at the same width
+with enough height for the full controls. Navigate both to the same state
+and settle animations. For controls whose positions should stay fixed, check
+their visible bounds and the viewport rectangle in logical units:
+
+```go
+if err := uitest.CheckFirstScreen(viewport, full, ui.Rect{W: 500, H: 488}, ui.RoleRadio, "HEX", "RGB"); err != nil {
+    t.Fatal(err)
+}
+```
