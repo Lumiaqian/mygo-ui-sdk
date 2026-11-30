@@ -47,3 +47,34 @@ APIs, inject a copy callback and capture its argument in the test.
 `ui.NewTester` supplies a headless host. An off-main-thread
 `mygo.RunOnMain` waits for the native event loop, so exercise that path in
 a native integration test with a running loop.
+
+## First-screen controls
+
+Render independent testers at the default window size and at the same width
+with enough height for the full controls. Navigate both to the same state
+and settle animations. For controls whose positions should stay fixed, check
+their visible bounds and the viewport rectangle in logical units:
+
+```go
+if err := uitest.CheckFirstScreen(viewport, full, ui.Rect{W: 500, H: 488}, ui.RoleRadio, "HEX", "RGB"); err != nil {
+    t.Fatal(err)
+}
+```
+
+## Optional visual review
+
+Call `uitest.SaveThemeSnapshots(tester, os.Getenv("PREVIEW_DIR"), "toolbar", initialDark)`
+and check the returned error. An empty directory skips capture. Inspect the
+light and dark PNGs for contrast and layout. Pass the current tester theme
+for restoration. Each capture advances simulated time by one second, so use
+a stable fixture for countdowns or other time-sensitive states. For golden
+comparisons, advance finite animations to their endpoint before capture.
+Light and dark are captured one simulated second apart. For a looping
+indicator or a specific transition frame, render a fixed progress value in
+the fixture so both themes show the same phase.
+
+## Headless validation
+
+Run `CGO_ENABLED=0 go test -count=1 ./...`, then
+`go test -race -count=1 ./...` and `go vet ./...`.
+In application modules declaring the MyGo tool, also run `go tool mygo vet .`.

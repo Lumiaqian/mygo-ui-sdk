@@ -64,6 +64,8 @@ Go 即时模式行为原语 · 零额外运行时依赖 · 公开 API 零侵入 
 |---|---|
 | `uitest.Audit(tester, opts)` | 返回无障碍与 Agent 可达性问题列表 `[]Finding` |
 | `uitest.AssertAgentReady(t, tester, opts)` | 发现任何问题即报错并输出结构化摘要 |
+| `uitest.CheckFirstScreen(viewport, full, area, role, names...)` | 对比同宽双渲染，检查指定控件可聚焦且完整落在首屏内 |
+| `uitest.SaveThemeSnapshots(tester, dir, stem, initialDark)` | 将亮暗两张 PNG 写入指定目录，完成后恢复传入的初始主题；空目录参数跳过出图 |
 | `uitest.AssertThemeParity(t, tester, opts)` | 浅色 / 深色主题双跑体检 |
 | `uitest.AssertDirectionParity(t, tester, opts)` | LTR / RTL 双跑体检并校验交互标签集合一致 |
 | `uitest.AssertKeyboardTabOrder(t, tester, names)` | 校验顺序 `Tab` 焦点落点 |
