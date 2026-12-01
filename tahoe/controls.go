@@ -142,6 +142,13 @@ func renderSegmented(c *ui.Context, groupID string, selected int, labels []strin
 		width = max(width, w)
 	}
 	width = float32(math.Ceil(float64(width + 2*TextSize(c, padding))))
+	// Item order mirrors in RTL, while pointer deltas and Left are physical.
+	visualIndex := func(i int) int {
+		if c.Direction() == ui.RightToLeft {
+			return len(labels) - 1 - i
+		}
+		return i
+	}
 	sel := selected
 	seg := behaviors.SegmentedGroup(c.Key(groupID+"-track"), &sel, behaviors.SegmentedGroupOptions{Label: groupID, Labels: labels})
 	bg := ContentColor(p.Dark).Mix(p.Text, .08)
@@ -158,17 +165,17 @@ func renderSegmented(c *ui.Context, groupID string, selected int, labels []strin
 		for i := range labels {
 			opt := seg.Segment(i).Size(width, h).Shrink(0).Center().ZIndex(1)
 			opts[i] = opt
-			d := behaviors.TrackDrag(c, opt, "lens-drag", float32(i)*width, false, behaviors.TrackDragOptions{Max: float32(len(labels)-1) * width})
+			d := behaviors.TrackDrag(c, opt, "lens-drag", float32(visualIndex(i))*width, false, behaviors.TrackDragOptions{Max: float32(len(labels)-1) * width})
 			if d.Active {
 				dragging = true
 				dragPos = d.Pos
 			}
 			if d.Released && d.WasDrag {
-				sel = int(d.Pos/width + .5)
+				sel = visualIndex(int(d.Pos/width + .5))
 			}
 			pressed = pressed || opt.Pressed()
 		}
-		target := float32(sel) * width
+		target := float32(visualIndex(sel)) * width
 		if dragging {
 			target = dragPos
 		}
@@ -176,7 +183,7 @@ func renderSegmented(c *ui.Context, groupID string, selected int, labels []strin
 		lens := ui.Box(c).Absolute().Left(pad+x-2*l).Top(pad-2*l).Size(width+4*l, h+4*l).Radius(999).PassThrough()
 		styleLens(c, lens, l, ContentColor(p.Dark))
 		for i, label := range labels {
-			distance := float32(math.Abs(float64(float32(i)*width-x))) / width
+			distance := float32(math.Abs(float64(float32(visualIndex(i))*width-x))) / width
 			mag := 1 + .08*l*max(0, 1-distance)
 			opts[i].Children(func() { ui.Text(c, label).FontSize(fs * mag).FontWeight(600).NoWrap().TextColor(p.Text) })
 		}
