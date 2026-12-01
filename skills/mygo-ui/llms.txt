@@ -12,3 +12,5 @@ Index of guides for building accessible, agent-ready Go Native UI on github.com/
 ## Go packages
 - github.com/Lumiaqian/mygo-ui-sdk/behaviors — Composable immediate-mode interaction behaviors.
 - github.com/Lumiaqian/mygo-ui-sdk/uitest — Accessibility, keyboard, RTL/theme, and agent-readiness conformance assertions.
+
+- [Tahoe components](references/tahoe.md): scoped palettes, content windows, floating HUDs and accessible controls.

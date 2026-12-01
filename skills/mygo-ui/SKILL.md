@@ -29,3 +29,5 @@ Read [`llms.txt`](llms.txt) first, then open only the reference file your task n
 5. **Respect `FocusGroup` radio priority.** Inside a `FocusGroup`, initial `Tab` lands on a checked `RoleRadio` item if present (else the last focused or first item); `Home`/`End` jump to ends.
 6. **Keep `ui.Element` ephemeral.** Never store `ui.Element` or `*ui.Context` in app structs or background goroutines; capture `c.Services()` or `ui.Handle` instead.
 7. **Always close the loop with `uitest`.** Every new or refactored view must have a `ui.NewTester` test running `uitest.AssertAgentReady` (with `RequireFocusable: true` and `RequiredLabels`), plus `AssertThemeParity` and `AssertDirectionParity` when layout or styling changes.
+
+For macOS Tahoe content windows, HUD materials, theme scopes and accessible controls, read [Tahoe components](references/tahoe.md).
