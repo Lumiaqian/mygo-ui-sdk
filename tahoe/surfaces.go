@@ -120,6 +120,8 @@ func FloatingCapsule(c *ui.Context, row ui.Element, radius float32, rim ui.Color
 	p := CurrentPalette(c)
 	return row.Radius(radius).Border(1, rim).Background(panelSurfaceWash(CurrentConfig(c).GlassLevel, p.Dark))
 }
+// GlassGroup lays out independent panes. Let add supply the pane material;
+// place buttons that draw their own chrome directly in a row.
 func GlassGroup(c *ui.Context, radius, gap float32, fn func(add func(ui.Element) ui.Element)) {
 	if c.Preferences().ReduceTransparency || c.Vibrancy() {
 		row := ui.Row(c).Gap(gap).AlignItems(ui.Center)
@@ -133,13 +135,10 @@ func GlassGroup(c *ui.Context, radius, gap float32, fn func(add func(ui.Element)
 	if p.Dark {
 		tint = ui.RGBA(20, 22, 30, 0.24)
 	}
-	grp := glass.NewGroup(c)
-	grp.Style = activeGlassStyle(c)
-	grp.Tint = tint
-	grp.Radius = radius
-	grp.Merge = 22
-	grp.Gap(gap).AlignItems(ui.Center).Children(func() {
-		fn(func(e ui.Element) ui.Element { return grp.Pane(e) })
+	ui.Row(c).Gap(gap).AlignItems(ui.Center).Children(func() {
+		fn(func(e ui.Element) ui.Element {
+			return e.Radius(radius).Material(glass.Glass{Style: activeGlassStyle(c), Tint: tint})
+		})
 	})
 }
 
