@@ -1,14 +1,13 @@
 package tahoe
 
 import (
-	"fmt"
 	"github.com/Lumiaqian/mygo-ui-sdk/behaviors"
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
+	"math"
 )
 
 const inputCornerRadius = 12
-
-type segMatchKey struct{ id string }
 
 func PrimaryChrome(c *ui.Context, el ui.Element, radius float32) ui.Element {
 	p := CurrentPalette(c)
@@ -70,35 +69,18 @@ func Switch(c *ui.Context, key string, on *bool, label string) bool {
 		Gap(12).
 		Cursor(ui.CursorPointer)
 
-	val := *target
 	row.Children(func() {
 		ui.Text(c, label).FontSize(TextSize(c, 12.5)).Grow(1).TextColor(p.Text)
-		knobBox := ui.Box(c.Key("sw-knob-"+key)).Size(42, 24).Radius(12).Shrink(0)
-		targetTrack := p.InputBg
-		targetBorder := p.InputBorder
-		if val {
-			targetTrack = p.Accent
-			targetBorder = p.Accent.Alpha(0.90)
+		box := ui.Box(c.Key("sw-knob-"+key)).Size(48, 26).Radius(13).Shrink(0)
+		x, l := lensMotion(c, box, track.Target, track.Active, row.Pressed())
+		base := ContentColor(p.Dark).Mix(p.Text, 0.16)
+		box.Background(base.MixOklab(p.Accent, x/18))
+		if c.Preferences().HighContrast {
+			box.Border(1, p.Text)
 		}
-		trackCol := knobBox.AnimateColor("sw-tr", targetTrack, ColorMorph())
-		borderCol := knobBox.AnimateColor("sw-bd", targetBorder, ColorMorph())
-		pos := knobBox.AnimateTo("sw-pos", track.Progress, SpringSnappy())
-		stretch := knobBox.AnimateTo("sw-press", boolFloat(row.Pressed()), SpringPop())
-		knobBox.Background(trackCol).Border(1, borderCol).InsetShadow(0, 1, 0, 0, p.CardTopRim)
-		knobBox.Draw(func(painter *ui.Painter, r ui.Rect) {
-			const pad = float32(2.5)
-			h := r.H - pad*2
-			w := h + 5 + stretch*4
-			travel := max(float32(0), r.W-pad*2-w)
-			kx := r.X + pad + travel*min(1, max(0, pos))
-			ky := r.Y + pad
-			pill := ui.Rect{X: kx, Y: ky, W: w, H: h}
-			painter.Shadow(pill, h/2, 0, 1.5, 4, 0, ui.RGBA(0, 0, 0, 0.24))
-			fill := ui.RGB(255, 255, 255)
-			if stretch > 0.1 {
-				fill = ui.RGBA(255, 255, 255, 0.92)
-			}
-			painter.Fill(pill, fill, h/2)
+		box.Children(func() {
+			lens := ui.Box(c).Absolute().Left(3+x-4*l).Top(3-4*l).Size(24+8*l, 20+8*l).Radius(999).PassThrough()
+			styleLens(c, lens, l, ui.RGB(255, 255, 255))
 		})
 	})
 	return track.Changed
@@ -115,108 +97,88 @@ func Segmented(c *ui.Context, groupID string, selected int, labels []string) int
 func CompactSegmented(c *ui.Context, groupID string, selected int, labels []string) int {
 	return renderSegmented(c, groupID, selected, labels, true)
 }
-func renderSegmented(c *ui.Context, groupID string, selected int, labels []string, compact bool) int {
+func lensMotion(c *ui.Context, el ui.Element, target float32, dragging, pressed bool) (float32, float32) {
+	if c.Preferences().ReduceMotion {
+		return target, 0
+	}
+	x := el.AnimateTo("lens-position", target, ui.Smooth)
+	if dragging {
+		x = target
+	}
+	swell := dragging || pressed || math.Abs(float64(x-target)) > 0.3
+	if c.Preferences().ReduceTransparency {
+		return x, 0
+	}
+	return x, el.AnimateTo("lens-swell", boolFloat(swell), ui.Smooth)
+}
+
+func styleLens(c *ui.Context, el ui.Element, swell float32, solid ui.Color) {
 	p := CurrentPalette(c)
-
-	trackH, pad, optH, optPadX, fs := float32(30), float32(3), float32(24), float32(11), float32(11.5)
-	if compact {
-		trackH, pad, optH, optPadX, fs = 26, 2, 22, 9, 11
+	if c.Preferences().ReduceTransparency {
+		el.Background(solid)
+	} else {
+		el.Material(glass.Glass{Style: glass.Clear, Tint: solid.Alpha(.85 - .6*swell)})
 	}
-	trackH = TextSize(c, trackH)
-	optH = TextSize(c, optH)
-	trackR := trackH * 0.5
-	optR := optH * 0.5
-
-	trackBg := ui.RGBA(0, 0, 0, 0.055)
-	trackBd := ui.RGBA(0, 0, 0, 0.05)
-	if p.Dark {
-		trackBg = ui.RGBA(255, 255, 255, 0.07)
-		trackBd = ui.RGBA(255, 255, 255, 0.07)
-	}
+	border := p.InputBorder
 	if c.Preferences().HighContrast {
-		trackBd = p.CardBorder
+		border = p.Text
 	}
+	el.Border(1, border).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .15))
+}
+
+func renderSegmented(c *ui.Context, groupID string, selected int, labels []string, compact bool) int {
+	if len(labels) == 0 {
+		return -1
+	}
+	p := CurrentPalette(c)
+	h, fs, padding := float32(24), float32(11.5), float32(11)
+	if compact {
+		h, fs, padding = 22, 11, 9
+	}
+	h, fs = TextSize(c, h), TextSize(c, fs)
+	var width float32
+	for _, label := range labels {
+		w, _ := c.MeasureText(0, ui.Span{Text: label, Size: fs * 1.08, Weight: 600})
+		width = max(width, w)
+	}
+	width = float32(math.Ceil(float64(width + 2*TextSize(c, padding))))
 	sel := selected
-	seg := behaviors.SegmentedGroup(c.Key(groupID+"-track"), &sel, behaviors.SegmentedGroupOptions{
-		Label:  groupID,
-		Labels: labels,
-	})
-	track := seg.Track.
-		Height(trackH).
-		Padding(pad, pad).
-		Gap(2).
-		AlignItems(ui.Center).
-		Radius(trackR).
-		Background(trackBg).
-		Border(1, trackBd).
-		Shrink(0)
+	seg := behaviors.SegmentedGroup(c.Key(groupID+"-track"), &sel, behaviors.SegmentedGroupOptions{Label: groupID, Labels: labels})
+	bg := ContentColor(p.Dark).Mix(p.Text, .08)
+	border := p.InputBorder
+	if c.Preferences().HighContrast {
+		border = p.Text
+	}
+	const pad = 3
+	track := seg.Track.Size(2*pad+float32(len(labels))*width, h+2*pad).Padding(pad).Radius(999).Background(bg).Border(1, border).Shrink(0)
 	track.Children(func() {
-		for i, lbl := range labels {
-			i, lbl := i, lbl
-			active := i == sel
-			opt := seg.Segment(i).
-				Height(optH).
-				Radius(optR).
-				Cursor(ui.CursorPointer).
-				Shrink(0)
-			if opt.Pressed() && !c.Preferences().ReduceMotion {
-				sc := opt.AnimateTo("seg-sc", 0.96, SpringPop())
-				opt.Scale(sc, sc)
-			} else {
-				sc := opt.AnimateTo("seg-sc", 1.0, SpringPop())
-				if sc < 0.999 && !c.Preferences().ReduceMotion {
-					opt.Scale(sc, sc)
-				}
+		opts := make([]ui.Element, len(labels))
+		var dragging, pressed bool
+		var dragPos float32
+		for i := range labels {
+			opt := seg.Segment(i).Size(width, h).Shrink(0).Center().ZIndex(1)
+			opts[i] = opt
+			d := behaviors.TrackDrag(c, opt, "lens-drag", float32(i)*width, false, behaviors.TrackDragOptions{Max: float32(len(labels)-1) * width})
+			if d.Active {
+				dragging = true
+				dragPos = d.Pos
 			}
-			if !active && opt.Hovered() {
-				hovBg := ui.RGBA(0, 0, 0, 0.04)
-				if p.Dark {
-					hovBg = ui.RGBA(255, 255, 255, 0.07)
-				}
-				opt.Background(hovBg)
+			if d.Released && d.WasDrag {
+				sel = int(d.Pos/width + .5)
 			}
-			opt.Children(func() {
-				if active {
-					thumbBg := ui.RGBA(255, 255, 255, 0.96)
-					thumbBd := ui.RGBA(0, 0, 0, 0.07)
-					shadowCol := ui.RGBA(0, 0, 0, 0.10)
-					topRim := ui.RGBA(255, 255, 255, 0.72)
-					if p.Dark {
-						thumbBg = ui.RGBA(255, 255, 255, 0.19)
-						thumbBd = ui.RGBA(255, 255, 255, 0.15)
-						shadowCol = ui.RGBA(0, 0, 0, 0.28)
-						topRim = ui.RGBA(255, 255, 255, 0.22)
-					}
-					ui.Box(c.Key(fmt.Sprintf("%s-thumb-%d", groupID, i))).
-						Absolute().Fill().
-						Radius(optR).
-						Background(thumbBg).
-						Border(1, thumbBd).
-						InsetShadow(0, 1, 0, 0, topRim).
-						Shadow(0, 1.5, 4, 0, shadowCol).
-						ZIndex(0).
-						IgnoreInput(true).
-						Transition(ui.ElementTransition{
-							Match:     segMatchKey{id: groupID},
-							Animation: new(SpringSnappy()),
-						})
-				}
-				txtCol := p.TextSecondary
-				fw := 500
-				if active {
-					if p.Dark {
-						txtCol = ui.RGB(255, 255, 255)
-					} else {
-						txtCol = p.Text
-					}
-					fw = 600
-				} else if opt.Hovered() {
-					txtCol = p.Text
-				}
-				ui.Box(c).FillHeight().Padding(0, optPadX).AlignItems(ui.Center).Justify(ui.Center).ZIndex(1).Children(func() {
-					ui.Text(c, lbl).FontSize(TextSize(c, fs)).FontWeight(fw).NoWrap().TextColor(txtCol)
-				})
-			})
+			pressed = pressed || opt.Pressed()
+		}
+		target := float32(sel) * width
+		if dragging {
+			target = dragPos
+		}
+		x, l := lensMotion(c, track, target, dragging, pressed)
+		lens := ui.Box(c).Absolute().Left(pad+x-2*l).Top(pad-2*l).Size(width+4*l, h+4*l).Radius(999).PassThrough()
+		styleLens(c, lens, l, ContentColor(p.Dark))
+		for i, label := range labels {
+			distance := float32(math.Abs(float64(float32(i)*width-x))) / width
+			mag := 1 + .08*l*max(0, 1-distance)
+			opts[i].Children(func() { ui.Text(c, label).FontSize(fs * mag).FontWeight(600).NoWrap().TextColor(p.Text) })
 		}
 	})
 	if seg.Changed() {
