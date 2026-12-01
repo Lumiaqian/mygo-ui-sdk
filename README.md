@@ -150,3 +150,7 @@ go vet ./...
 | 图标、动效与几何 | `Icon`、`PanelEnter`、`WindowRadius`、`ConcentricRadius` |
 
 运行示例使用 `go run ./examples/tahoe`。导出浅色、深色及降低透明度走查图使用 `TAHOE_SNAPSHOTS="$PWD/snapshots" go test -count=1 ./examples/tahoe`。[示例与走查图](examples/tahoe)
+
+Tahoe switches and segmented controls follow pointer drags. Segments measure the widest label at the active text scale, including space for lens magnification. Reduced motion selects immediately. Reduced transparency uses solid controls, and increased contrast outlines the track and lens.
+
+Use `tahoe.MediaGlass(c, element)` for a caption container on a photo or video, or `tahoe.MediaPill(c, "HD")` for a white caption on clear, dark-tinted glass. [Example renders](examples/tahoe/snapshots) show the offscreen appearance across accessibility preferences.

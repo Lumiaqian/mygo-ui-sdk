@@ -142,3 +142,27 @@ func GlassGroup(c *ui.Context, radius, gap float32, fn func(add func(ui.Element)
 		fn(func(e ui.Element) ui.Element { return grp.Pane(e) })
 	})
 }
+
+// MediaGlass styles an overlay on photographic or video content.
+func MediaGlass(c *ui.Context, el ui.Element) ui.Element {
+	white := ui.RGB(255, 255, 255)
+	el.TextColor(white)
+	if c.Preferences().ReduceTransparency {
+		el.Background(ui.RGB(32, 32, 36))
+	} else {
+		el.Material(glass.Glass{Style: glass.Clear, Tint: ui.RGBA(0, 0, 0, 0.35)})
+	}
+	if c.Preferences().HighContrast {
+		el.Border(1, white)
+	}
+	return el
+}
+
+// MediaPill draws a compact caption over media content.
+func MediaPill(c *ui.Context, label string) ui.Element {
+	pill := MediaGlass(c, ui.Row(c).Radius(999).Padding(3, 9).AlignSelf(ui.Start))
+	pill.Children(func() {
+		ui.Text(c, label).FontSize(TextSize(c, 12)).FontWeight(600).NoWrap().TextColor(ui.RGB(255, 255, 255))
+	})
+	return pill
+}
