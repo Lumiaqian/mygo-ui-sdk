@@ -8,10 +8,11 @@ import (
 )
 
 type library struct {
-	name  string
-	sync  bool
-	mode  int
-	saved bool
+	name     string
+	sync     bool
+	mode     int
+	playback int
+	saved    bool
 }
 
 func (s *library) view(c *ui.Context) {
@@ -29,6 +30,12 @@ func (s *library) view(c *ui.Context) {
 						s.mode = n
 					}
 				})
+				if n := tahoe.CompactSegmented(c, "Playback", s.playback, []string{"循环", "播完一遍"}); n >= 0 {
+					s.playback = n
+				}
+				ui.Box(c).FillWidth().Height(56).Radius(12).LinearGradient(ui.LinearGradient{From: ui.RGB(43, 69, 112), To: ui.RGB(205, 137, 111), Angle: 35, Oklab: true}).Children(func() {
+					tahoe.MediaPill(c, "HD").Absolute().Right(8).Bottom(6)
+				})
 				tahoe.FloatingCapsule(c, ui.Row(c).AlignSelf(ui.Center).AlignItems(ui.Center).Padding(5).Gap(8), 20, p.PanelRim).Children(func() {
 					if s.saved {
 						tahoe.StatusBadge(c, "Saved", true)
@@ -44,7 +51,7 @@ func (s *library) view(c *ui.Context) {
 func main() {
 	state := library{name: "Personal library", sync: true}
 	mygo.App.WhenReady(func() {
-		mygo.NewWindow(mygo.WindowOptions{Title: "Library preferences", Width: 420, Height: 320, Content: ui.View(state.view)})
+		mygo.NewWindow(mygo.WindowOptions{Title: "Library preferences", Width: 420, Height: 540, Content: ui.View(state.view)})
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
