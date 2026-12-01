@@ -22,6 +22,7 @@ const (
 )
 
 type Config struct {
+	SVGOnly    bool       // Icon always draws the supplied SVG, including on macOS.
 	Appearance Appearance // "light", "dark", or system (default)
 	GlassLevel GlassLevel // "clear", "frosted", or regular (default)
 	Accent     ui.Color   // transparent selects the context accent

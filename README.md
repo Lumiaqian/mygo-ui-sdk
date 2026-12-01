@@ -138,7 +138,7 @@ go vet ./...
 
 ## Tahoe 视觉组件
 
-导入 `github.com/Lumiaqian/mygo-ui-sdk/tahoe`。在窗口视图入口使用 `WithTheme(c, cfg, fn)`，在回调里组合控件。零值配置跟随上下文外观和强调色，使用标准玻璃。每个窗口独立持有作用域。
+导入 `github.com/Lumiaqian/mygo-ui-sdk/tahoe`。在窗口视图入口使用 `WithTheme(c, cfg, fn)`，在回调里组合控件。零值配置跟随上下文外观和强调色，使用标准玻璃。每个窗口独立持有作用域。图标默认优先使用原生 SF Symbols；跨平台快照需要固定图形时，传入 `Config{SVGOnly: true}` 和对应的 SVG。
 
 | 用途 | API |
 | --- | --- |

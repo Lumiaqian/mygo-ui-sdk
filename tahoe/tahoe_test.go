@@ -1,6 +1,7 @@
 package tahoe
 
 import (
+	"bytes"
 	"github.com/egoist/mygo/ui"
 	"testing"
 )
@@ -70,4 +71,20 @@ func TestIconFallback(t *testing.T) {
 		}
 	}
 	t.Fatal("fallback SVG did not paint")
+}
+
+func iconPixels(cfg Config, name string, svg *ui.SVG) []byte {
+	tester := ui.NewTester(func(c *ui.Context) { WithTheme(c, cfg, func() { Icon(c, name, svg, 20, ui.RGB(243, 17, 41)) }) }, 40, 40)
+	return tester.Image().Pix
+}
+func TestSVGOnly(t *testing.T) {
+	svg := ui.MustParseSVG([]byte(`<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="currentColor"/></svg>`))
+	got := iconPixels(Config{SVGOnly: true}, "xmark", svg)
+	missing := iconPixels(Config{}, "nonexistent.tahoe.test.symbol", svg)
+	if !bytes.Equal(got, missing) {
+		t.Fatal("SVG-only mode did not paint the fallback")
+	}
+	if bytes.Equal(got, iconPixels(Config{SVGOnly: true}, "xmark", nil)) {
+		t.Fatal("SVG-only mode with no artwork should leave its box empty")
+	}
 }
