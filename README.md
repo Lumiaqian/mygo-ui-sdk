@@ -135,3 +135,18 @@ go vet ./...
 
 ### GitHub Actions 流水线
 - **持续集成（`.github/workflows/ci.yml`）**：在推送到 `main` 或发起针对 `main` 的 Pull Request 时，于 `ubuntu-latest` 与 `macos-latest` 矩阵运行 `go vet ./...` 与 `go test -race -count=1 ./...`。
+
+## Tahoe 视觉组件
+
+导入 `github.com/Lumiaqian/mygo-ui-sdk/tahoe`。在窗口视图入口使用 `WithTheme(c, cfg, fn)`，在回调里组合控件。零值配置跟随上下文外观和强调色，使用标准玻璃。每个窗口独立持有作用域。图标默认优先使用原生 SF Symbols；跨平台快照需要固定图形时，传入 `Config{SVGOnly: true}` 和对应的 SVG。
+
+| 用途 | API |
+| --- | --- |
+| 外观与颜色 | `WithTheme`、`CurrentConfig`、`CurrentPalette`、`PaletteOf`、`AccentOptions` |
+| 常规窗口 | `ContentPanel`、`PanelHeader`、`Card`、`Hairline`、`HandleWindowShortcuts` |
+| 悬浮工具栏 | `GlassPanel`、`FloatingCapsule`、`GlassGroup`、`ToolbarDivider` |
+| 输入与选择 | `TextInput`、`Switch`、`Segmented`、`CompactSegmented` |
+| 操作与反馈 | `Primary.Button`、`Secondary.Button`、`Compact.Button`、`PillButtonLabeled`、`IconToolControl`、`StatusBadge` |
+| 图标、动效与几何 | `Icon`、`PanelEnter`、`WindowRadius`、`ConcentricRadius` |
+
+运行示例使用 `go run ./examples/tahoe`。导出浅色、深色及降低透明度走查图使用 `TAHOE_SNAPSHOTS="$PWD/snapshots" go test -count=1 ./examples/tahoe`。[示例与走查图](examples/tahoe)
