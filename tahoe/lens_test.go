@@ -28,15 +28,30 @@ func TestReducedMotionLensFrames(t *testing.T) {
 func TestSegmentLargeLabelAndDrag(t *testing.T) {
 	for _, control := range []func(*ui.Context, string, int, []string) int{Segmented, CompactSegmented} {
 		for _, direction := range []ui.Direction{ui.LeftToRight, ui.RightToLeft} {
-			selected := 0
+			selected, changes := 0, 0
 			tester := ui.NewTester(func(c *ui.Context) {
 				if n := control(c, "Playback", selected, []string{"循环", "播完一遍"}); n >= 0 {
+					changes++
 					selected = n
 				}
 			}, 400, 100)
 			tester.SetDirection(direction)
 			tester.SetPreferences(ui.Preferences{TextScale: 1.5})
 			tester.Frame()
+			group, ok := tester.Access("Playback")
+			if !ok || group.Role != ui.RoleRadioGroup {
+				t.Fatalf("Playback group: %+v", group)
+			}
+			checkRadios := func() {
+				t.Helper()
+				for i, label := range []string{"循环", "播完一遍"} {
+					info, ok := tester.Access(label)
+					if !ok || info.Role != ui.RoleRadio || info.Checked != (i == selected) {
+						t.Fatalf("%s: %+v; selected=%d", label, info, selected)
+					}
+				}
+			}
+			checkRadios()
 			a, ok := tester.Find("循环")
 			b, found := tester.Find("播完一遍")
 			if !ok || !found || (b.X < a.X+a.W && a.X < b.X+b.W) || b.W < 4*11*1.5+18 || b.X+b.W > 400 {
@@ -46,11 +61,32 @@ func TestSegmentLargeLabelAndDrag(t *testing.T) {
 			end := b.X + b.W/2
 			tester.Press(x, y)
 			tester.Move(end, y)
+			if selected != 0 || changes != 0 {
+				t.Fatal("drag committed before release")
+			}
 			tester.Release(end, y)
 			tester.Frame()
-			if selected != 1 {
-				t.Fatal("drag did not select the second segment")
+			if selected != 1 || changes != 1 {
+				t.Fatalf("drag selected=%d changes=%d", selected, changes)
 			}
+			checkRadios()
+			tester.Press(x, y)
+			tester.Move(x+1, y)
+			tester.Release(x+1, y)
+			tester.Frame()
+			if selected != 0 || changes != 2 {
+				t.Fatalf("tap selected=%d changes=%d", selected, changes)
+			}
+			key := ui.KeyRight
+			if direction == ui.RightToLeft {
+				key = ui.KeyLeft
+			}
+			tester.Key(0, key)
+			tester.Frame()
+			if selected != 1 || changes != 3 {
+				t.Fatalf("arrow selected=%d changes=%d", selected, changes)
+			}
+			checkRadios()
 		}
 	}
 }
