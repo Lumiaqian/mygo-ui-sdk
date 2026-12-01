@@ -234,6 +234,13 @@ func TextInput(c *ui.Context, value *string) ui.Element {
 		TextColor(p.Text).
 		CaretColor(p.Accent)
 	bd := p.InputBorder
+	if p.Dark {
+		inp.Background(ui.RGB(28, 29, 33)).PlaceholderColor(p.TextSecondary)
+		bd = ui.RGB(93, 95, 104)
+	}
+	if c.Preferences().HighContrast {
+		bd = p.Text
+	}
 	if inp.Focused() {
 		bd = p.Accent
 	} else if inp.Hovered() {
