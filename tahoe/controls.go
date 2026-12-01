@@ -63,7 +63,8 @@ func Switch(c *ui.Context, key string, on *bool, label string) bool {
 	if target == nil {
 		target = &fallback
 	}
-	track := behaviors.SwitchTrack(c.Key("sw-row-"+key), target, behaviors.SwitchTrackOptions{Label: label, Max: 18})
+	const knobTravel = 48 - 2*3 - 20 // track width minus both insets and the resting knob
+	track := behaviors.SwitchTrack(c.Key("sw-row-"+key), target, behaviors.SwitchTrackOptions{Label: label, Max: knobTravel})
 	row := track.Switch.
 		AlignItems(ui.Center).
 		Gap(12).
@@ -74,12 +75,12 @@ func Switch(c *ui.Context, key string, on *bool, label string) bool {
 		box := ui.Box(c.Key("sw-knob-"+key)).Size(48, 26).Radius(13).Shrink(0)
 		x, l := lensMotion(c, box, track.Target, track.Active, row.Pressed())
 		base := ContentColor(p.Dark).Mix(p.Text, 0.16)
-		box.Background(base.MixOklab(p.Accent, x/18))
+		box.Background(base.MixOklab(p.Accent, x/knobTravel))
 		if c.Preferences().HighContrast {
 			box.Border(1, p.Text)
 		}
 		box.Children(func() {
-			lens := ui.Box(c).Absolute().Left(3+x-4*l).Top(3-4*l).Size(24+8*l, 20+8*l).Radius(999).PassThrough()
+			lens := ui.Box(c).Absolute().Left(3+x-4*l).Top(3-4*l).Size(20+8*l, 20+8*l).Radius(999).PassThrough()
 			styleLens(c, lens, l, ui.RGB(255, 255, 255))
 		})
 	})
@@ -114,7 +115,7 @@ func lensMotion(c *ui.Context, el ui.Element, target float32, dragging, pressed 
 
 func styleLens(c *ui.Context, el ui.Element, swell float32, solid ui.Color) {
 	p := CurrentPalette(c)
-	if c.Preferences().ReduceTransparency {
+	if swell < 0.01 || c.Preferences().ReduceTransparency {
 		el.Background(solid)
 	} else {
 		el.Material(glass.Glass{Style: glass.Clear, Tint: solid.Alpha(.85 - .6*swell)})
@@ -181,7 +182,11 @@ func renderSegmented(c *ui.Context, groupID string, selected int, labels []strin
 		}
 		x, l := lensMotion(c, track, target, dragging, pressed)
 		lens := ui.Box(c).Absolute().Left(pad+x-2*l).Top(pad-2*l).Size(width+4*l, h+4*l).Radius(999).PassThrough()
-		styleLens(c, lens, l, ContentColor(p.Dark))
+		thumb := ui.RGB(255, 255, 255)
+		if p.Dark {
+			thumb = ui.RGB(96, 98, 105)
+		}
+		styleLens(c, lens, l, thumb)
 		for i, label := range labels {
 			distance := float32(math.Abs(float64(float32(visualIndex(i))*width-x))) / width
 			mag := 1 + .08*l*max(0, 1-distance)
