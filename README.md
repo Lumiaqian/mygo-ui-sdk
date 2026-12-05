@@ -5,7 +5,7 @@
 **专为 `egoist/mygo` Native GPU UI 打造的 Go 可组合交互行为库、无障碍/Agent 可达性测试套件与 Agent Skill**
 
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?style=flat-square)](#-快速开始)
-[![MyGo](https://img.shields.io/badge/MyGo-v0.10.0-0A84FF?style=flat-square)](#-项目架构)
+[![MyGo](https://img.shields.io/badge/MyGo-v0.11.1-0A84FF?style=flat-square)](#-项目架构)
 [![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/Lumiaqian/mygo-ui-sdk/ci.yml?branch=main&style=flat-square&label=CI)](.github/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Lumiaqian/mygo-ui-sdk?style=flat-square&label=Release)](https://github.com/Lumiaqian/mygo-ui-sdk/releases)
