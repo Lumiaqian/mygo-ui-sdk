@@ -25,6 +25,47 @@ func TestReducedMotionLensFrames(t *testing.T) {
 	}
 }
 
+func TestSegmentClickKeepsLensPositionUntilRelease(t *testing.T) {
+	labels := []string{"First", "Second", "Last"}
+	for _, control := range []func(*ui.Context, string, int, []string) int{Segmented, CompactSegmented} {
+		selected := 0
+		tester := ui.NewTester(func(c *ui.Context) {
+			if next := control(c, "Filter", selected, labels); next >= 0 {
+				selected = next
+			}
+		}, 320, 80)
+		tester.SetDark(true)
+		first, firstFound := tester.Find(labels[0])
+		last, lastFound := tester.Find(labels[2])
+		if !firstFound || !lastFound {
+			t.Fatal("missing filter segments")
+		}
+		xFirst, xLast := first.X+first.W/2, last.X+last.W/2
+		row := int(first.Y + 5)
+		lensAtFirst := func() bool {
+			frame := tester.Image()
+			return frame.RGBAAt(int(xFirst), row).R > frame.RGBAAt(int(xLast), row).R
+		}
+		if !lensAtFirst() {
+			t.Fatal("lens did not start at the first segment")
+		}
+		y := last.Y + last.H/2
+		tester.Press(xLast, y)
+		tester.Advance(17 * time.Millisecond)
+		if selected != 0 || !lensAtFirst() {
+			t.Fatal("press on another segment moved the lens or committed selection")
+		}
+		tester.Release(xLast, y)
+		if selected != 2 || !lensAtFirst() {
+			t.Fatal("release did not commit the selection from the lens's previous position")
+		}
+		tester.Advance(2 * time.Second)
+		if lensAtFirst() || tester.FramePending() {
+			t.Fatal("lens did not settle on the selected segment")
+		}
+	}
+}
+
 func TestSegmentLargeLabelAndDrag(t *testing.T) {
 	for _, control := range []func(*ui.Context, string, int, []string) int{Segmented, CompactSegmented} {
 		for _, direction := range []ui.Direction{ui.LeftToRight, ui.RightToLeft} {
