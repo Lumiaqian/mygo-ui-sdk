@@ -106,11 +106,14 @@ func lensMotion(c *ui.Context, el ui.Element, target float32, dragging, pressed 
 	if dragging {
 		x = target
 	}
-	swell := dragging || pressed || math.Abs(float64(x-target)) > 0.3
+	return x, lensSwell(c, el, dragging || pressed || math.Abs(float64(x-target)) > 0.3)
+}
+
+func lensSwell(c *ui.Context, el ui.Element, active bool) float32 {
 	if c.Preferences().ReduceTransparency {
-		return x, 0
+		return 0
 	}
-	return x, el.AnimateTo("lens-swell", boolFloat(swell), ui.Smooth)
+	return el.AnimateTo("lens-swell", boolFloat(active && !c.Preferences().ReduceMotion), ui.Smooth)
 }
 
 func styleLens(c *ui.Context, el ui.Element, swell float32, solid ui.Color) {
@@ -157,30 +160,43 @@ func renderSegmented(c *ui.Context, groupID string, selected int, labels []strin
 	if c.Preferences().HighContrast {
 		border = p.Text
 	}
-	const pad = 3
+	const pad, dragThreshold = 3, 3
+	travel := float32(len(labels)-1) * width
 	track := seg.Track.Size(2*pad+float32(len(labels))*width, h+2*pad).Padding(pad).Radius(999).Background(bg).Border(1, border).Shrink(0)
+	displayed := ui.Local(track, "lens-displayed", func() float32 { return float32(visualIndex(sel)) * width })
 	track.Children(func() {
 		opts := make([]ui.Element, len(labels))
-		var dragging, pressed bool
-		var dragPos float32
+		var drag behaviors.TrackDragResult
 		for i := range labels {
 			opt := seg.Segment(i).Size(width, h).Shrink(0).Center().ZIndex(1)
 			opts[i] = opt
-			d := behaviors.TrackDrag(c, opt, "lens-drag", float32(visualIndex(i))*width, false, behaviors.TrackDragOptions{Max: float32(len(labels)-1) * width})
-			if d.Active {
-				dragging = true
-				dragPos = d.Pos
+			d := behaviors.TrackDrag(c, opt, "lens-drag", *displayed, false, behaviors.TrackDragOptions{Max: travel, Threshold: dragThreshold})
+			if d.Active || d.Released {
+				drag = d
 			}
-			if d.Released && d.WasDrag {
-				sel = visualIndex(int(d.Pos/width + .5))
-			}
-			pressed = pressed || opt.Pressed()
 		}
+		if drag.WasDrag {
+			sel = visualIndex(int(drag.Pos/width + .5))
+			opts[sel].Focus(ui.FocusOptions{PreventScroll: true})
+		}
+		dragging := drag.Active && drag.Moved > dragThreshold
 		target := float32(visualIndex(sel)) * width
+		var x float32
 		if dragging {
-			target = dragPos
+			// The release spring starts at the lens position the user last saw.
+			x = track.Jump("lens-position", drag.Pos)
+		} else if target == *displayed {
+			x = track.Jump("lens-position", target)
+		} else {
+			spring := ui.Smooth
+			// Scale the starting speed to the remaining distance so a retarget
+			// cannot inherit momentum away from or past the newly selected segment.
+			spring.Spring.Velocity = target - *displayed
+			x = track.AnimateTo("lens-position", target, spring)
 		}
-		x, l := lensMotion(c, track, target, dragging, pressed)
+		x = min(travel, max(0, x))
+		*displayed = x
+		l := lensSwell(c, track, dragging || opts[sel].Pressed() || math.Abs(float64(x-target)) > 0.3)
 		lens := ui.Box(c).Absolute().Left(pad+x-2*l).Top(pad-2*l).Size(width+4*l, h+4*l).Radius(999).PassThrough()
 		thumb := ui.RGB(255, 255, 255)
 		if p.Dark {
@@ -190,7 +206,7 @@ func renderSegmented(c *ui.Context, groupID string, selected int, labels []strin
 		for i, label := range labels {
 			distance := float32(math.Abs(float64(float32(visualIndex(i))*width-x))) / width
 			mag := 1 + .08*l*max(0, 1-distance)
-			opts[i].Children(func() { ui.Text(c, label).FontSize(fs * mag).FontWeight(600).NoWrap().TextColor(p.Text) })
+			opts[i].Checked(i == sel).Children(func() { ui.Text(c, label).FontSize(fs * mag).FontWeight(600).NoWrap().TextColor(p.Text) })
 		}
 	})
 	if seg.Changed() {
