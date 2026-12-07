@@ -3,165 +3,197 @@ package tahoe
 import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 const panelCornerRadius = 26
 const cardCornerRadius = 18
 
-func ContentPanel(c *ui.Context, w *mygo.Window) ui.Element {
-	radius := WindowRadius(w, panelCornerRadius)
-	p := CurrentPalette(c)
-	return ui.Column(c).Fill().Radius(radius).Background(ContentColor(p.Dark)).TextColor(p.Text)
+func ContentPanel(w *mygo.Window) ui.Element {
+	palette := paletteReader()
+	return ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(WindowRadius(w, panelCornerRadius)),
+		s.Background(func() s.Color { return ContentColor(palette().Dark) }),
+		s.TextColor(func() s.Color { return palette().Text }))
 }
-func glassTintSpecForMode(level GlassLevel, dark bool) (ui.Color, string) {
+
+func glassTintSpecForMode(level GlassLevel, dark bool) (s.Color, string) {
 	switch level {
-	case "clear":
+	case Clear:
 		if dark {
-			return ui.Color{}, ""
+			return s.Color{}, ""
 		}
-		return ui.RGBA(248, 250, 255, 0.28), "rgba(248, 250, 255, 0.28)"
-	case "frosted":
+		return s.RGBA(248, 250, 255, .44), "rgba(248, 250, 255, 0.44)"
+	case Frosted:
 		if dark {
-			return ui.RGBA(18, 20, 28, 0.48), "rgba(18, 20, 28, 0.48)"
+			return s.RGBA(18, 20, 28, .48), "rgba(18, 20, 28, 0.48)"
 		}
-		return ui.RGBA(250, 252, 255, 0.68), "rgba(250, 252, 255, 0.68)"
+		return s.RGBA(250, 252, 255, .68), "rgba(250, 252, 255, 0.68)"
 	default:
 		if dark {
-			return ui.RGBA(18, 20, 28, 0.18), "rgba(18, 20, 28, 0.18)"
+			return s.RGBA(18, 20, 28, .18), "rgba(18, 20, 28, 0.18)"
 		}
-		return ui.RGBA(248, 250, 255, 0.48), "rgba(248, 250, 255, 0.48)"
+		return s.RGBA(248, 250, 255, .48), "rgba(248, 250, 255, 0.48)"
 	}
 }
-func glassTintColor(level GlassLevel, dark bool) ui.Color {
-	col, _ := glassTintSpecForMode(level, dark)
-	return col
-}
-func panelSurfaceWash(level GlassLevel, dark bool) ui.Color {
+
+func panelSurfaceWash(level GlassLevel, dark bool) s.Color {
 	if dark {
-		return ui.Color{}
+		return s.Transparent
 	}
 	switch level {
-	case "clear":
-		return ui.RGBA(255, 255, 255, 0.20)
-	case "frosted":
-		return ui.RGBA(252, 253, 255, 0.48)
+	case Clear:
+		return s.RGBA(255, 255, 255, .28)
+	case Frosted:
+		return s.RGBA(252, 253, 255, .48)
 	default:
-		return ui.RGBA(250, 252, 255, 0.34)
+		return s.RGBA(250, 252, 255, .34)
 	}
 }
-func activeGlassStyle(c *ui.Context) glass.Style {
-	if CurrentConfig(c).GlassLevel == "clear" {
+
+func glassStyle(level GlassLevel) glass.Style {
+	if level == Clear {
 		return glass.Clear
 	}
 	return glass.Regular
 }
-func Card(c *ui.Context, el ui.Element) ui.Element {
-	p := CurrentPalette(c)
-	return el.
-		Radius(cardCornerRadius).
-		Background(p.CardBg).
-		Border(1, p.CardBorder).
-		InsetShadow(0, 1, 0, 0, p.CardTopRim)
+
+func Card(el ui.Element) ui.Element {
+	palette := paletteReader()
+	return el.Style(s.Radius(cardCornerRadius), s.BorderWidth(1), s.Dynamic(func() s.Attr {
+		p := palette()
+		return s.Of(s.Background(p.CardBg), s.BorderColor(p.CardBorder),
+			s.Shadow(s.BoxShadow{Y: 1, Color: p.CardTopRim, Inset: true}))
+	}))
 }
-func Hairline(c *ui.Context) {
-	ui.Box(c).Height(1).Background(CurrentPalette(c).Divider)
+
+func Hairline() {
+	palette := paletteReader()
+	ui.Box().Style(s.Height(1), s.Shrink(0), s.Background(func() s.Color { return palette().Divider }))
 }
-func GlassPanel(c *ui.Context, el ui.Element) ui.Element {
-	p := CurrentPalette(c)
-	st := CurrentConfig(c)
-	if c.Preferences().ReduceTransparency {
-		return el.Fill().Radius(panelCornerRadius).Background(ContentColor(p.Dark)).Border(1, p.PanelRim)
-	}
-	el.Fill().Radius(panelCornerRadius).TextColor(p.Text)
-	if c.Vibrancy() {
-		if wash := panelSurfaceWash(st.GlassLevel, p.Dark); wash.A > 0 {
-			el.Background(wash)
+
+func GlassPanel(el ui.Element) ui.Element {
+	palette := paletteReader()
+	config := configReader()
+	c := ui.Current()
+	vibrancy := c.Vibrancy()
+	return el.Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(panelCornerRadius), s.BorderWidth(1),
+		s.Dynamic(func() s.Attr {
+			p := palette()
+			bg := s.Transparent
+			switch {
+			case c.Preferences().ReduceTransparency:
+				bg = ContentColor(p.Dark)
+			case vibrancy.Get():
+				bg = panelSurfaceWash(config().GlassLevel, p.Dark)
+			}
+			return s.Of(s.Background(bg), s.BorderColor(p.PanelRim), s.TextColor(p.Text),
+				s.Shadow(s.BoxShadow{Y: 1, Color: p.CardTopRim, Inset: true}))
+		})).MaterialFunc(func() ui.Material {
+		if c.Preferences().ReduceTransparency || vibrancy.Get() {
+			return nil
 		}
-		return el.Border(1, p.PanelRim)
-	}
-	style, clarity := glass.Regular, float32(0.30)
-	switch st.GlassLevel {
-	case "clear":
-		style, clarity = glass.Clear, 0.78
-	case "frosted":
-		clarity = 0
-	}
-	return el.Material(glass.Glass{
-		Style:   style,
-		Clarity: clarity,
-		Tint:    glassTintColor(st.GlassLevel, p.Dark),
-	}).Border(1, p.PanelRim).InsetShadow(0, 1, 0, 0, p.CardTopRim)
-}
-func liquidGlassCapsule(c *ui.Context, el ui.Element, radius float32, native bool) ui.Element {
-	p := CurrentPalette(c)
-	tint := glassTintColor(CurrentConfig(c).GlassLevel, p.Dark)
-	if c.Preferences().ReduceTransparency {
-		return el.Radius(radius).Background(ContentColor(p.Dark)).Border(1, p.PanelRim)
-	}
-	el.Radius(radius).Material(glass.Glass{
-		Style:  activeGlassStyle(c),
-		Tint:   tint,
-		Native: native,
+		level := config().GlassLevel
+		clarity := float32(.30)
+		switch level {
+		case Clear:
+			clarity = .78
+		case Frosted:
+			clarity = 0
+		}
+		tint, _ := glassTintSpecForMode(level, palette().Dark)
+		return glass.Glass{Style: glassStyle(level), Clarity: clarity, Tint: tint}
 	})
-	if !native {
-		shadowCol := ui.RGBA(0, 0, 0, 0.14)
-		if p.Dark {
-			shadowCol = ui.RGBA(0, 0, 0, 0.34)
+}
+
+func FloatingCapsule(row ui.Element, radius float32, rim s.Color) ui.Element {
+	palette := paletteReader()
+	config := configReader()
+	c := ui.Current()
+	vibrancy := c.Vibrancy()
+	return row.Style(s.Radius(radius), s.BorderWidth(1), s.BorderColor(rim),
+		s.Dynamic(func() s.Attr {
+			p := palette()
+			level := config().GlassLevel
+			bg := s.Transparent
+			var shadows []s.BoxShadow
+			switch {
+			case c.Preferences().ReduceTransparency:
+				bg = ContentColor(p.Dark)
+			case vibrancy.Get():
+				bg = panelSurfaceWash(level, p.Dark)
+			default:
+				alpha := float32(.14)
+				if p.Dark {
+					alpha = .34
+				}
+				shadows = append(shadows, s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, alpha)})
+			}
+			if !p.Dark && level == Clear && !c.Preferences().ReduceTransparency {
+				shadows = append(shadows, s.BoxShadow{Y: 1, Color: s.RGBA(255, 255, 255, .65), Inset: true})
+			}
+			return s.Of(s.Background(bg), s.Shadow(shadows))
+		})).MaterialFunc(func() ui.Material {
+		if c.Preferences().ReduceTransparency || vibrancy.Get() {
+			return nil
 		}
-		el.Border(1, p.PanelRim).Shadow(0, 4, 14, 0, shadowCol)
-	}
-	return el
+		level := config().GlassLevel
+		tint, _ := glassTintSpecForMode(level, palette().Dark)
+		return glass.Glass{Style: glassStyle(level), Tint: tint}
+	})
 }
-func FloatingCapsule(c *ui.Context, row ui.Element, radius float32, rim ui.Color) ui.Element {
-	if c.Preferences().ReduceTransparency || !c.Vibrancy() {
-		return liquidGlassCapsule(c, row, radius, false).Border(1, rim)
-	}
-	p := CurrentPalette(c)
-	return row.Radius(radius).Border(1, rim).Background(panelSurfaceWash(CurrentConfig(c).GlassLevel, p.Dark))
-}
-// GlassGroup lays out independent panes. Let add supply the pane material;
-// place buttons that draw their own chrome directly in a row.
-func GlassGroup(c *ui.Context, radius, gap float32, fn func(add func(ui.Element) ui.Element)) {
-	if c.Preferences().ReduceTransparency || c.Vibrancy() {
-		row := ui.Row(c).Gap(gap).AlignItems(ui.Center)
-		row.Children(func() {
-			fn(func(e ui.Element) ui.Element { return e })
-		})
-		return
-	}
-	p := CurrentPalette(c)
-	tint := ui.RGBA(255, 255, 255, 0.16)
-	if p.Dark {
-		tint = ui.RGBA(20, 22, 30, 0.24)
-	}
-	ui.Row(c).Gap(gap).AlignItems(ui.Center).Children(func() {
-		fn(func(e ui.Element) ui.Element {
-			return e.Radius(radius).Material(glass.Glass{Style: activeGlassStyle(c), Tint: tint})
+
+// GlassGroup lays out independent panes so adjacent glass cannot merge.
+// Place controls that already provide their own chrome directly in the row.
+func GlassGroup(radius, gap float32, fn func(add func(ui.Element) ui.Element)) {
+	palette := paletteReader()
+	config := configReader()
+	c := ui.Current()
+	vibrancy := c.Vibrancy()
+	ui.Row().Style(s.Gap(gap), s.Align(s.Center)).Children(func() {
+		fn(func(el ui.Element) ui.Element {
+			return el.Style(s.Radius(radius)).MaterialFunc(func() ui.Material {
+				if c.Preferences().ReduceTransparency || vibrancy.Get() {
+					return nil
+				}
+				level, dark := config().GlassLevel, palette().Dark
+				tint := s.RGBA(255, 255, 255, .16)
+				if dark {
+					tint = s.RGBA(20, 22, 30, .24)
+				}
+				if level == Frosted {
+					tint, _ = glassTintSpecForMode(level, dark)
+				}
+				return glass.Glass{Style: glassStyle(level), Tint: tint}
+			})
 		})
 	})
 }
 
 // MediaGlass styles an overlay on photographic or video content.
-func MediaGlass(c *ui.Context, el ui.Element) ui.Element {
-	white := ui.RGB(255, 255, 255)
-	el.TextColor(white)
-	if c.Preferences().ReduceTransparency {
-		el.Background(ui.RGB(32, 32, 36))
-	} else {
-		el.Material(glass.Glass{Style: glass.Clear, Tint: ui.RGBA(0, 0, 0, 0.35)})
-	}
-	if c.Preferences().HighContrast {
-		el.Border(1, white)
-	}
-	return el
+func MediaGlass(el ui.Element) ui.Element {
+	prefs := ui.Current().Preferences
+	white := s.RGB(255, 255, 255)
+	return el.Style(s.TextColor(white), s.Dynamic(func() s.Attr {
+		pr := prefs()
+		var attrs []s.Attr
+		if pr.ReduceTransparency {
+			attrs = append(attrs, s.Background(s.RGB(32, 32, 36)))
+		}
+		if pr.HighContrast {
+			attrs = append(attrs, s.BorderWidth(1), s.BorderColor(white))
+		}
+		return s.Of(attrs...)
+	})).MaterialFunc(func() ui.Material {
+		if prefs().ReduceTransparency {
+			return nil
+		}
+		return glass.Glass{Style: glass.Clear, Tint: s.RGBA(0, 0, 0, .35)}
+	})
 }
 
-// MediaPill draws a compact caption over media content.
-func MediaPill(c *ui.Context, label string) ui.Element {
-	pill := MediaGlass(c, ui.Row(c).Radius(999).Padding(3, 9).AlignSelf(ui.Start))
-	pill.Children(func() {
-		ui.Text(c, label).FontSize(TextSize(c, 12)).FontWeight(600).NoWrap().TextColor(ui.RGB(255, 255, 255))
+func MediaPill(label string) ui.Element {
+	return MediaGlass(ui.Row().Style(s.Radius(999), s.Padding(3, 9), s.AlignSelf(s.Start))).Children(func() {
+		ui.Text(label).Style(s.FontSize(textSize(12)), s.FontWeight(600), s.NoWrap(true))
 	})
-	return pill
 }

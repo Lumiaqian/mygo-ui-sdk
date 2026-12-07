@@ -4,19 +4,20 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Lumiaqian/mygo-ui-sdk/uitest"
 )
 
 func TestAuditDetectsUnnamedDuplicateAndMissing(t *testing.T) {
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Gap(8).Children(func() {
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Gap(8)).Children(func() {
 			// Unnamed focusable button.
-			ui.ButtonBase(c.Key("unnamed")).Size(32, 32)
+			ui.ButtonBase().Key("unnamed").Style(s.Width(32), s.Height(32))
 			// Duplicate interactive label.
-			ui.Button(c.Key("dup-1"), "Save")
-			ui.Button(c.Key("dup-2"), "Save")
+			ui.Button("Save").Key("dup-1")
+			ui.Button("Save").Key("dup-2")
 		})
 	}, 400, 300)
 
@@ -43,11 +44,11 @@ func TestAuditDetectsUnnamedDuplicateAndMissing(t *testing.T) {
 }
 
 func TestAssertAgentReadyAndParityPass(t *testing.T) {
-	var synced bool
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(16).Gap(8).Children(func() {
-			ui.Checkbox(c.Key("sync"), &synced, "Auto Sync")
-			ui.Button(c.Key("apply"), "Apply")
+	synced := ui.NewSignal(false)
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(16), s.Gap(8)).Children(func() {
+			ui.Checkbox(synced, "Auto Sync").Key("sync")
+			ui.Button("Apply").Key("apply")
 		})
 	}, 400, 300)
 
@@ -62,9 +63,8 @@ func TestAssertAgentReadyAndParityPass(t *testing.T) {
 }
 
 func TestAuditDetectsNonInteractiveBoxClick(t *testing.T) {
-	tester := ui.NewTester(func(c *ui.Context) {
-		box := ui.Row(c.Key("fake-btn")).Label("Fake Button").Size(80, 28)
-		_ = box.Clicked()
+	tester := ui.NewTester(func() {
+		ui.Row().Key("fake-btn").Label("Fake Button").Style(s.Width(80), s.Height(28)).OnClick(func() {})
 	}, 200, 100)
 
 	findings := uitest.Audit(tester, uitest.AuditOptions{
@@ -77,11 +77,11 @@ func TestAuditDetectsNonInteractiveBoxClick(t *testing.T) {
 }
 
 func TestAssertRovingFocus(t *testing.T) {
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c.Key("tb")).Role(ui.RoleToolbar).Label("Actions").FocusGroup(ui.Horizontal).Gap(4).Children(func() {
-			ui.Button(c.Key("a"), "Cut")
-			ui.Button(c.Key("b"), "Copy")
-			ui.Button(c.Key("c"), "Paste")
+	tester := ui.NewTester(func() {
+		ui.Row().Key("tb").Role(ui.RoleToolbar).Label("Actions").FocusGroup(ui.Horizontal).Style(s.Gap(4)).Children(func() {
+			ui.Button("Cut").Key("a")
+			ui.Button("Copy").Key("b")
+			ui.Button("Paste").Key("c")
 		})
 	}, 400, 100)
 
@@ -90,28 +90,31 @@ func TestAssertRovingFocus(t *testing.T) {
 }
 
 func TestUnnamedTextField(t *testing.T) {
-	value := "draft"
-	label := ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.TextInput(c, &value).Label(label)
+	value := ui.NewSignal("draft")
+	label := ui.NewSignal("")
+	tt := ui.NewTester(func() {
+		ui.TextInput(value).Label(label)
 	}, 300, 100)
 	findings := uitest.Audit(tt, uitest.AuditOptions{})
 	if len(findings) != 1 || findings[0].Kind != uitest.FindingUnnamedControl ||
 		findings[0].Role != ui.RoleTextField || !strings.Contains(findings[0].Detail, "Label(...) on the text field") {
 		t.Fatalf("unexpected text field diagnostics: %v", findings)
 	}
-	label = "Annotation"
+	label.Set("Annotation")
 	tt.Frame()
-	uitest.AssertAgentReady(t, tt, uitest.AuditOptions{RequiredInteractive: []string{label}, RequireFocusable: true})
+	uitest.AssertAgentReady(t, tt, uitest.AuditOptions{RequiredInteractive: []string{label.Peek()}, RequireFocusable: true})
 }
 
 func TestClipboardShortcutWhileEditing(t *testing.T) {
-	var value string
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.TextInput(c, &value).Label("Annotation")
-		if !c.FocusTakesText() && c.Shortcut(0, ui.Key1) {
-			c.Services().WriteClipboard("tool 1")
-		}
+	value := ui.NewSignal("")
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		ui.TextInput(value).Label("Annotation")
+		ui.Shortcut(0, ui.Key1, func() {
+			if !c.FocusTakesText() {
+				c.WriteClipboard("tool 1")
+			}
+		})
 	}, 300, 100)
 	tt.Key(0, ui.Key1)
 	if got := tt.Clipboard(); got != "tool 1" {
@@ -121,8 +124,9 @@ func TestClipboardShortcutWhileEditing(t *testing.T) {
 	if err := tt.Click("Annotation"); err != nil {
 		t.Fatal(err)
 	}
-	tt.TypeKey(0, ui.Key1, "1")
-	if got := tt.Clipboard(); got != "original" || value != "1" {
-		t.Fatalf("while editing: clipboard=%q input=%q", got, value)
+	tt.Key(0, ui.Key1)
+	tt.Type("1")
+	if got := tt.Clipboard(); got != "original" || value.Peek() != "1" {
+		t.Fatalf("while editing: clipboard=%q input=%q", got, value.Peek())
 	}
 }

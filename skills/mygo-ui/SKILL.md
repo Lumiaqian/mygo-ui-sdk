@@ -1,33 +1,29 @@
 ---
 name: mygo-ui
-description: Builds accessible, keyboard-navigable, agent-ready Native GPU interfaces with github.com/egoist/mygo/ui and github.com/Lumiaqian/mygo-ui-sdk. Covers choosing ui.*Base vs composable behaviors, Context.Key and ui.Local lifecycle rules, naming and ARIA semantics, and automated ui.Tester / uitest conformance checks. Use whenever building or refactoring Go native UI views in a MyGo app.
+description: Builds accessible, keyboard-navigable native interfaces with MyGo 1.0 retained views, signals and style attributes, plus Tahoe components and layout audits from github.com/Lumiaqian/mygo-ui-sdk.
 ---
 
-# Build Native UI with MyGo + mygo-ui-sdk
+# Build native UI with MyGo and mygo-ui-sdk
 
-`github.com/egoist/mygo/ui` is an immediate-mode GPU UI toolkit in Go (`func(c *ui.Context)`). It already ships 18+ headless `*Base` controls (`ButtonBase`, `SwitchBase`, `SegmentedBase`, `SelectBase`, `TabsBase`, `MenuBase`, `DialogBase`, etc.), a full accessibility tree, and windowless `ui.Tester`.
+Use `github.com/egoist/mygo/ui` and `github.com/egoist/mygo/style` from the project's pinned module. These examples use MyGo `v1.0.0-beta.2`. Read the fixed version's migration guide when upgrading an older project.
 
-`mygo-ui-sdk` adds the missing layers for AI agents and custom-styled controls (such as Liquid Glass or floating canvas toolbars):
-- `behaviors`: composable immediate-mode interaction behaviors (`TrackDrag`, `SwitchTrack`, `SegmentedTrack`, `SegmentedGroup`, `Toolbar`, `NavList`, `RadioGroup`, `PlaceFloating`, `ShouldDismiss`).
-- `uitest`: automated accessibility, keyboard, direction (LTR/RTL), theme, and agent-readiness audits over `ui.Tester`.
+## Read first
 
-## Read first (progressive disclosure)
+- [Index and fixed version references](llms.txt)
+- [Tahoe title bars, controls, settings and glass](references/tahoe.md)
+- [Bases and roles](references/bases-and-roles.md)
+- [Custom gestures and navigation](references/behaviors.md)
+- [State, keys and focus](references/state-and-keys.md)
+- [Testing and clipping](references/testing-and-a11y.md)
+- [Localization and menus](references/localization-and-menus.md)
 
-Read [`llms.txt`](llms.txt) first, then open only the reference file your task needs:
-- Choosing a base widget or ARIA role → [`references/bases-and-roles.md`](references/bases-and-roles.md)
-- Building custom draggable / floating / toolbar controls → [`references/behaviors.md`](references/behaviors.md)
-- Managing frame state, `Context.Key`, `ui.Local`, and focus → [`references/state-and-keys.md`](references/state-and-keys.md)
-- Checking accessibility, first-screen clipping (`CheckFirstScreen`), and visual snapshots (`SaveThemeSnapshots`) → [`references/testing-and-a11y.md`](references/testing-and-a11y.md)
-- Localizing native menus, updater UI, and macOS dialogs → [`references/localization-and-menus.md`](references/localization-and-menus.md)
+## Rules
 
-## Non-negotiable rules
-
-1. **Never hand-roll interactive `ui.Box` / `ui.Row` clicks.** If an element calls `.Clicked()`, it MUST be built on `ui.ButtonBase`, another `ui.*Base`, or a `behaviors.*` helper so it gets keyboard focus (`Focusable`), Enter/Space activation, and an accessible role. A raw `ui.Box(c)` with `.Clicked()` is invisible to keyboard users and agents.
-2. **Name every interactive control.** Every button, toggle, swatch, input, slider, and toolbar must have a visible text child or an explicit `.Label(...)`. Avoid ambiguous duplicate labels across visible interactive controls.
-3. **Prefer `ui.*Base` first, then `behaviors.*`.** Use `ui.SegmentedBase` / `ui.SwitchBase` / `ui.SelectBase` / `ui.MenuBase` whenever the interaction matches. Drop down to `behaviors.*` when building custom physics or chrome (e.g., draggable Liquid Glass lenses, floating toolbars, custom popovers).
-4. **Always key dynamic or stateful controls.** Pass `c.Key(...)` before constructing stateful bases, lists, loops, or elements storing `ui.Local` / `AnimateTo` state.
-5. **Respect `FocusGroup` radio priority.** Inside a `FocusGroup`, initial `Tab` lands on a checked `RoleRadio` item if present (else the last focused or first item); `Home`/`End` jump to ends.
-6. **Keep `ui.Element` ephemeral.** Never store `ui.Element` or `*ui.Context` in app structs or background goroutines; capture `c.Services()` or `ui.Handle` instead.
-7. **Always close the loop with `uitest`.** Every new or refactored view must have a `ui.NewTester` test running `uitest.AssertAgentReady` (with `RequireFocusable: true` and `RequiredLabels`), plus `AssertThemeParity` and `AssertDirectionParity` when layout or styling changes.
-
-For macOS Tahoe content windows, HUD materials, theme scopes and accessible controls, read [Tahoe components](references/tahoe.md).
+1. Use a built-in widget, a `*Base`, or an SDK behavior for input. A raw box with `OnClick` needs keyboard and accessibility semantics that a button already provides.
+2. Name interactive controls. Use visible text or a localized `Label`, and report changing values with `Value`, `Checked` or `AccessSelected`. Keep keys stable and separate.
+3. Build the retained tree with `func()`. Use signals for mutable state, style bindings for reactive properties and handlers for user input.
+4. Use `ui.Show`, `ui.For` and `ui.Dynamic` when state changes the mounted tree. Bind list rows by stable model identity.
+5. Respect native focus order. MyGo 1.0 toolbars enter at the first control or the last focused one. Radio groups and segmented/tab lists prioritize the selected item.
+6. Keep retained elements and signals on the UI thread. Capture window services before starting a goroutine, then post mutations back to its UI thread.
+7. Exercise pointer and keyboard paths in `ui.Tester`. Run `uitest.AssertAgentReady` and verify theme and direction parity where the layout or styling changes.
+8. Always verify English at 150% `TextScale` and the minimum window size with `uitest.AssertNoClip` and screenshots. Use a responsive matrix for supported locales and accessibility preferences, then validate native window behavior separately.

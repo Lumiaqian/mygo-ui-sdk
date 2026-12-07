@@ -1,13 +1,8 @@
 package behaviors
 
-import (
-	"time"
+import "github.com/egoist/mygo/ui"
 
-	"github.com/egoist/mygo/ui"
-)
-
-// SegmentedTrackOptions configures a single-track draggable segmented control
-// (for example, a Liquid Glass sliding lens segmented control).
+// SegmentedTrackOptions configures a single-focus continuous segmented track.
 type SegmentedTrackOptions struct {
 	Label         string
 	Labels        []string
@@ -15,163 +10,119 @@ type SegmentedTrackOptions struct {
 	Padding       float32
 	Disabled      bool
 	DragThreshold float32
-	FrameInterval time.Duration
 }
 
-// SegmentedTrackResult returns the focusable track element and current lens state.
+// SegmentedTrackResult exposes the focusable track and its lens position.
 type SegmentedTrackResult struct {
-	Track    ui.Element
-	Changed  bool
-	Dragging bool
-	Target   float32
-	Selected int
+	Track  ui.Element
+	Drag   ui.Reader[TrackDragResult]
+	Target func() float32
 }
 
-// SegmentedTrack creates a continuous draggable segmented track with full keyboard
-// navigation (Left/Right honoring RTL, Home, End, and Enter/Space cycle),
-// drag-to-snap, click-to-segment, and accessible Label + Value semantics.
-// All visual rendering (track background, sliding lens, labels) stays with the caller.
-func SegmentedTrack(c *ui.Context, selected *int, opts SegmentedTrackOptions) SegmentedTrackResult {
+// SegmentedTrack supports pointer taps, drag-to-snap, directional keys and
+// Home/End. It exposes the group's name and current option as its value.
+func SegmentedTrack(selected *ui.Signal[int], opts SegmentedTrackOptions) SegmentedTrackResult {
 	n := len(opts.Labels)
 	if n == 0 {
-		return SegmentedTrackResult{Track: ui.Row(c)}
+		return SegmentedTrackResult{Track: ui.Row(), Drag: ui.NewSignal(TrackDragResult{}), Target: func() float32 { return 0 }}
 	}
-	if *selected < 0 {
-		*selected = 0
-	} else if *selected >= n {
-		*selected = n - 1
+	if selected == nil {
+		selected = ui.NewSignal(0)
 	}
-
-	from := *selected
-	hi := float32(n-1) * opts.SegmentWidth
-	restPos := float32(*selected) * opts.SegmentWidth
-
-	track := ui.ButtonBase(c).
-		Label(opts.Label).
-		Value(opts.Labels[*selected]).
-		Orientation(ui.Horizontal).
-		Disabled(opts.Disabled)
-
-	drag := TrackDrag(c, track, "behaviors-segmented-drag", restPos, opts.Disabled, TrackDragOptions{
-		Min:           0,
-		Max:           hi,
-		OriginOffset:  opts.Padding,
-		Threshold:     opts.DragThreshold,
-		FrameInterval: opts.FrameInterval,
+	c := ui.Current()
+	current := func() int { return clampInt(selected.Get(), 0, n-1) }
+	visualIndex := func(i int) int {
+		if c.Direction() == ui.RightToLeft {
+			return n - 1 - i
+		}
+		return i
+	}
+	rest := func() float32 { return float32(visualIndex(current())) * opts.SegmentWidth }
+	track := ui.ButtonBase().Label(opts.Label).
+		Value(func() string { return opts.Labels[current()] }).
+		Orientation(ui.Horizontal).Disabled(opts.Disabled)
+	set := func(i int) {
+		next := clampInt(i, 0, n-1)
+		if selected.Peek() != next {
+			selected.Set(next)
+			track.SetChanged()
+		}
+	}
+	var activation pointerActivation
+	drag := TrackDrag(track, func() float32 { return ui.Untrack(rest) }, TrackDragOptions{
+		Max: float32(n-1) * opts.SegmentWidth, OriginOffset: opts.Padding, Threshold: opts.DragThreshold,
+	}, func(d TrackDragResult) {
+		if opts.SegmentWidth <= 0 {
+			return
+		}
+		activation.suppress()
+		i := int(d.Origin / opts.SegmentWidth)
+		if d.WasDrag {
+			i = int(d.Pos/opts.SegmentWidth + 0.5)
+		}
+		set(visualIndex(clampInt(i, 0, n-1)))
 	})
-
-	if !opts.Disabled {
-		switch {
-		case drag.Released && drag.WasDrag && opts.SegmentWidth > 0:
-			idx := int(drag.Pos/opts.SegmentWidth + 0.5)
-			*selected = clampInt(idx, 0, n-1)
-		case drag.Released && !drag.WasDrag && opts.SegmentWidth > 0:
-			idx := int(drag.Origin / opts.SegmentWidth)
-			*selected = clampInt(idx, 0, n-1)
-		case !drag.Active && track.Clicked():
-			*selected = (*selected + 1) % n
+	track.OnClick(func() {
+		if activation.take() {
+			set((selected.Peek() + 1 + n) % n)
 		}
-
-		if track.Focused() {
-			step := 1
-			if c.Direction() == ui.RightToLeft {
-				step = -1
-			}
-			switch {
-			case track.Shortcut(0, ui.KeyRight):
-				*selected = clampInt(*selected+step, 0, n-1)
-			case track.Shortcut(0, ui.KeyLeft):
-				*selected = clampInt(*selected-step, 0, n-1)
-			case track.Shortcut(0, ui.KeyHome):
-				*selected = 0
-			case track.Shortcut(0, ui.KeyEnd):
-				*selected = n - 1
-			}
+	}).OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Mods != 0 {
+			return false
 		}
-	}
-
-	track.Value(opts.Labels[*selected])
-
-	target := float32(*selected) * opts.SegmentWidth
-	if drag.Active {
-		target = drag.Pos
-	}
-
-	return SegmentedTrackResult{
-		Track:    track,
-		Changed:  *selected != from,
-		Dragging: drag.Active,
-		Target:   target,
-		Selected: *selected,
-	}
+		switch ev.Key {
+		case ui.KeyRight:
+			set(visualIndex(clampInt(visualIndex(selected.Peek())+1, 0, n-1)))
+		case ui.KeyLeft:
+			set(visualIndex(clampInt(visualIndex(selected.Peek())-1, 0, n-1)))
+		case ui.KeyHome:
+			set(0)
+		case ui.KeyEnd:
+			set(n - 1)
+		default:
+			return false
+		}
+		return true
+	})
+	return SegmentedTrackResult{Track: track, Drag: drag, Target: func() float32 {
+		if d := drag.Get(); d.Active && d.WasDrag {
+			return d.Pos
+		}
+		return rest()
+	}}
 }
 
-// SegmentedGroupOptions configures a discrete segmented control built on ui.SegmentedBase.
+// SegmentedGroupOptions configures a discrete accessible segmented control.
 type SegmentedGroupOptions struct {
 	Label    string
 	Labels   []string
 	Disabled bool
 }
 
-// SegmentedGroupParts wraps ui.SegmentedParts with a named track and item helper.
+// SegmentedGroupParts wraps the MyGo group and its ordered segment builder.
 type SegmentedGroupParts struct {
 	Track  ui.Element
-	parts  ui.SegmentedParts
+	parts  *ui.SegmentedParts
 	labels []string
-	sel    *int
-	from   int
-	off    bool
+	index  int
 }
 
-// SegmentedGroup creates a headless discrete segmented control on top of
-// ui.SegmentedBase so custom-styled segmented controls inherit RoleRadioGroup,
-// RoleRadio segments, FocusGroup arrow navigation, and accessible labels.
-func SegmentedGroup(c *ui.Context, selected *int, opts SegmentedGroupOptions) SegmentedGroupParts {
-	n := len(opts.Labels)
-	if n > 0 {
-		*selected = clampInt(*selected, 0, n-1)
+// SegmentedGroup preserves native group semantics and directional navigation.
+// Call Segment once for each label, in order, inside Track.Children.
+func SegmentedGroup(selected *ui.Signal[int], opts SegmentedGroupOptions) *SegmentedGroupParts {
+	if selected == nil {
+		selected = ui.NewSignal(0)
 	}
-	from := *selected
-	parts := ui.SegmentedBase(c, selected, n)
-	if opts.Label != "" {
-		parts.Track.Label(opts.Label)
-	}
-	if opts.Disabled {
-		parts.Track.Disabled(true)
-	}
-	return SegmentedGroupParts{
-		Track:  parts.Track,
-		parts:  parts,
-		labels: opts.Labels,
-		sel:    selected,
-		from:   from,
-		off:    opts.Disabled,
-	}
+	parts := ui.SegmentedBase(selected)
+	parts.Group.Label(opts.Label).Disabled(opts.Disabled)
+	return &SegmentedGroupParts{Track: parts.Group, parts: parts, labels: opts.Labels}
 }
 
-// Segment returns the i-th accessible segment element with its label pre-applied.
-func (g SegmentedGroupParts) Segment(i int) ui.Element {
-	el := g.parts.Segment(i)
-	if i >= 0 && i < len(g.labels) {
-		el.Label(g.labels[i])
-	}
-	if g.off {
-		el.Disabled(true)
-	}
-	return el
+// Segment renders the next accessible segment.
+func (g *SegmentedGroupParts) Segment() ui.Element {
+	i := g.index
+	g.index++
+	return g.parts.Segment().Label(g.labels[i])
 }
 
-// Changed reports whether the selection changed during this frame.
-func (g SegmentedGroupParts) Changed() bool {
-	return g.sel != nil && *g.sel != g.from
-}
-
-func clampInt(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
+func clampInt(v, lo, hi int) int { return min(max(v, lo), hi) }

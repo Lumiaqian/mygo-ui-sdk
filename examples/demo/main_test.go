@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Lumiaqian/mygo-ui-sdk/behaviors"
@@ -11,31 +12,32 @@ import (
 )
 
 func TestInspectorDemoView(t *testing.T) {
-	mode := 0
-	autoSave := true
-	activeTool := "Rect"
-	swatch := "Red"
+	mode := ui.NewSignal(0)
+	autoSave := ui.NewSignal(true)
+	activeTool := ui.NewSignal("Rect")
+	swatch := ui.NewSignal("Red")
 
-	view := func(c *ui.Context) {
-		ui.Column(c).Padding(16).Gap(12).Children(func() {
-			seg := behaviors.SegmentedTrack(c.Key("mode"), &mode, behaviors.SegmentedTrackOptions{
+	view := func() {
+		c := ui.Current()
+		ui.Column().Style(s.Padding(16), s.Gap(12)).Children(func() {
+			seg := behaviors.SegmentedTrack(mode, behaviors.SegmentedTrackOptions{
 				Label:        "Capture Mode",
 				Labels:       []string{"Region", "Window", "Scroll"},
 				SegmentWidth: 72,
 				Padding:      3,
 			})
-			seg.Track.Size(222, 30).Children(func() {
+			seg.Track.Key("mode").Style(s.Width(222), s.Height(30)).Children(func() {
 				for _, lb := range []string{"Region", "Window", "Scroll"} {
-					ui.Text(c, lb)
+					ui.Text(lb)
 				}
 			})
 
-			sw := behaviors.SwitchTrack(c.Key("autosave"), &autoSave, behaviors.SwitchTrackOptions{
+			sw := behaviors.SwitchTrack(autoSave, behaviors.SwitchTrackOptions{
 				Label: "Auto Save",
 				Min:   3,
 				Max:   20,
 			})
-			sw.Switch.Size(50, 28)
+			sw.Switch.Key("autosave").Style(s.Width(50), s.Height(28))
 
 			pos := behaviors.PlaceFloating(
 				image.Rect(0, 0, 640, 480),
@@ -45,26 +47,22 @@ func TestInspectorDemoView(t *testing.T) {
 					PreferredSide:  behaviors.SideBottom,
 					Align:          behaviors.AlignEnd,
 					Gap:            8,
-					Direction:      c.Direction(),
+					Direction:      ui.Untrack(c.Direction),
 					InsideFallback: true,
 				},
 			)
 
-			tb := behaviors.Toolbar(c.Key("toolbar"), behaviors.ToolbarOptions{
+			tb := behaviors.Toolbar(behaviors.ToolbarOptions{
 				Label: "Tools",
 			})
-			tb.Root.Absolute().Left(float32(pos.Point.X)).Top(float32(pos.Point.Y)).Gap(6).Children(func() {
+			tb.Root.Key("toolbar").Style(s.Position(s.Absolute), s.Left(pos.Point.X), s.Top(pos.Point.Y), s.Gap(6)).Children(func() {
 				for _, tool := range []string{"Rect", "Arrow"} {
-					if tb.Toggle(c.Key("tool-"+tool), tool, activeTool == tool, behaviors.ToolbarItemOptions{
-						Tooltip: tool,
-					}).Size(48, 28).Clicked() {
-						activeTool = tool
-					}
+					tb.Toggle(tool, func() bool { return activeTool.Get() == tool }, behaviors.ToolbarItemOptions{Tooltip: tool}).
+						Key("tool-"+tool).Style(s.Width(48), s.Height(28)).OnClick(func() { activeTool.Set(tool) })
 				}
 				for _, col := range []string{"Red", "Blue"} {
-					if tb.RadioItem(c.Key("swatch-"+col), col, swatch == col, behaviors.ToolbarItemOptions{}).Size(20, 20).Clicked() {
-						swatch = col
-					}
+					tb.RadioItem(col, func() bool { return swatch.Get() == col }, behaviors.ToolbarItemOptions{}).
+						Key("swatch-"+col).Style(s.Width(20), s.Height(20)).OnClick(func() { swatch.Set(col) })
 				}
 			})
 		})

@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Lumiaqian/mygo-ui-sdk/behaviors"
@@ -11,19 +12,19 @@ import (
 )
 
 func TestSegmentedTrackKeyboardAndRTL(t *testing.T) {
-	selected := 0
+	selected := ui.NewSignal(0)
 	labels := []string{"Day", "Week", "Month"}
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		res := behaviors.SegmentedTrack(c.Key("period"), &selected, behaviors.SegmentedTrackOptions{
+	tester := ui.NewTester(func() {
+		res := behaviors.SegmentedTrack(selected, behaviors.SegmentedTrackOptions{
 			Label:        "Period",
 			Labels:       labels,
 			SegmentWidth: 80,
 			Padding:      4,
 		})
-		res.Track.Size(248, 32).Children(func() {
+		res.Track.Key("period").Style(s.Width(248), s.Height(32)).Children(func() {
 			for _, lb := range labels {
-				ui.Text(c, lb)
+				ui.Text(lb)
 			}
 		})
 	}, 400, 120)
@@ -39,50 +40,50 @@ func TestSegmentedTrackKeyboardAndRTL(t *testing.T) {
 		t.Fatalf("expected Period focused")
 	}
 	tester.Key(0, ui.KeyRight)
-	if selected != 1 {
-		t.Fatalf("KeyRight: got %d, want 1", selected)
+	if selected.Peek() != 1 {
+		t.Fatalf("KeyRight: got %d, want 1", selected.Peek())
 	}
 	tester.Key(0, ui.KeyEnd)
-	if selected != 2 {
-		t.Fatalf("KeyEnd: got %d, want 2", selected)
+	if selected.Peek() != 2 {
+		t.Fatalf("KeyEnd: got %d, want 2", selected.Peek())
 	}
 	tester.Key(0, ui.KeyHome)
-	if selected != 0 {
-		t.Fatalf("KeyHome: got %d, want 0", selected)
+	if selected.Peek() != 0 {
+		t.Fatalf("KeyHome: got %d, want 0", selected.Peek())
 	}
 
 	// Verify RTL reverses Left/Right direction.
 	tester.SetDirection(ui.RightToLeft)
 	tester.Frame()
 	tester.Key(0, ui.KeyLeft)
-	if selected != 1 {
-		t.Fatalf("RTL KeyLeft: got %d, want 1", selected)
+	if selected.Peek() != 1 {
+		t.Fatalf("RTL KeyLeft: got %d, want 1", selected.Peek())
 	}
 	tester.Key(0, ui.KeyRight)
-	if selected != 0 {
-		t.Fatalf("RTL KeyRight: got %d, want 0", selected)
+	if selected.Peek() != 0 {
+		t.Fatalf("RTL KeyRight: got %d, want 0", selected.Peek())
 	}
 
 	// Verify accessible Value tracks selected label.
-	info, ok := tester.Access("Period")
+	info, ok := tester.AccessNamed("Period")
 	if !ok || info.Value != "Day" {
 		t.Fatalf("Access(Period): ok=%v value=%q, want Day", ok, info.Value)
 	}
 }
 
 func TestSegmentedGroupAgentReadyAndKeyboard(t *testing.T) {
-	selected := 0
+	selected := ui.NewSignal(0)
 	labels := []string{"2x", "2.5x", "3x"}
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		seg := behaviors.SegmentedGroup(c.Key("zoom"), &selected, behaviors.SegmentedGroupOptions{
+	tester := ui.NewTester(func() {
+		seg := behaviors.SegmentedGroup(selected, behaviors.SegmentedGroupOptions{
 			Label:  "Zoom",
 			Labels: labels,
 		})
-		seg.Track.Gap(4).Children(func() {
-			for i, lb := range labels {
-				seg.Segment(i).Padding(4, 8).Children(func() {
-					ui.Text(c, lb)
+		seg.Track.Key("zoom").Style(s.Gap(4)).Children(func() {
+			for _, lb := range labels {
+				seg.Segment().Style(s.Padding(4, 8)).Children(func() {
+					ui.Text(lb)
 				})
 			}
 		})
@@ -96,20 +97,20 @@ func TestSegmentedGroupAgentReadyAndKeyboard(t *testing.T) {
 	if err := tester.Click("3x"); err != nil {
 		t.Fatalf("click 3x: %v", err)
 	}
-	if selected != 2 {
-		t.Fatalf("after click 3x: got %d, want 2", selected)
+	if selected.Peek() != 2 {
+		t.Fatalf("after click 3x: got %d, want 2", selected.Peek())
 	}
 }
 
 func TestSwitchTrackToggle(t *testing.T) {
-	on := false
-	tester := ui.NewTester(func(c *ui.Context) {
-		res := behaviors.SwitchTrack(c.Key("sync"), &on, behaviors.SwitchTrackOptions{
+	on := ui.NewSignal(false)
+	tester := ui.NewTester(func() {
+		res := behaviors.SwitchTrack(on, behaviors.SwitchTrackOptions{
 			Label: "Auto Sync",
 			Min:   3,
 			Max:   20,
 		})
-		res.Switch.Size(50, 28)
+		res.Switch.Key("sync").Style(s.Width(50), s.Height(28))
 	}, 200, 80)
 
 	uitest.AssertAgentReady(t, tester, uitest.AuditOptions{
@@ -119,33 +120,28 @@ func TestSwitchTrackToggle(t *testing.T) {
 	if err := tester.Click("Auto Sync"); err != nil {
 		t.Fatalf("click switch: %v", err)
 	}
-	if !on {
+	if !on.Peek() {
 		t.Fatalf("expected switch on after click")
 	}
 }
 
 func TestToolbarRovingFocusAndRoles(t *testing.T) {
-	activeTool := "Rect"
-	activeColor := "Red"
+	activeTool := ui.NewSignal("Rect")
+	activeColor := ui.NewSignal("Red")
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		tb := behaviors.Toolbar(c.Key("annotate"), behaviors.ToolbarOptions{
+	tester := ui.NewTester(func() {
+		tb := behaviors.Toolbar(behaviors.ToolbarOptions{
 			Label: "Annotation Tools",
 		})
-		tb.Root.Gap(4).Children(func() {
+		tb.Root.Key("annotate").Style(s.Gap(4)).Children(func() {
 			for _, name := range []string{"Rect", "Arrow"} {
-				btn := tb.Toggle(c.Key(name), name, activeTool == name, behaviors.ToolbarItemOptions{
+				tb.Toggle(name, func() bool { return activeTool.Get() == name }, behaviors.ToolbarItemOptions{
 					Tooltip: name + " tool",
-				}).Size(40, 28)
-				if btn.Clicked() {
-					activeTool = name
-				}
+				}).Key(name).Style(s.Width(40), s.Height(28)).OnClick(func() { activeTool.Set(name) })
 			}
 			for _, col := range []string{"Red", "Blue"} {
-				sw := tb.RadioItem(c.Key("col-"+col), col, activeColor == col, behaviors.ToolbarItemOptions{}).Size(20, 20)
-				if sw.Clicked() {
-					activeColor = col
-				}
+				tb.RadioItem(col, func() bool { return activeColor.Get() == col }, behaviors.ToolbarItemOptions{}).
+					Key("col-"+col).Style(s.Width(20), s.Height(20)).OnClick(func() { activeColor.Set(col) })
 			}
 		})
 	}, 400, 100)
@@ -157,11 +153,11 @@ func TestToolbarRovingFocusAndRoles(t *testing.T) {
 	uitest.AssertThemeParity(t, tester, uitest.AuditOptions{RequireFocusable: true})
 	uitest.AssertDirectionParity(t, tester, uitest.AuditOptions{RequireFocusable: true})
 
-	// MyGo's FocusGroup prioritizes a checked RoleRadio on initial Tab entry;
-	// pressing Home jumps to the first toolbar control, then roving traverses all items.
+	// MyGo 1.0's toolbar enters at the first control, then remembers focus.
+	// The checked-first rule applies to radio groups and tab lists.
 	tester.Key(0, ui.KeyTab)
-	if !tester.Focused("Red") {
-		t.Fatalf("expected FocusGroup to prioritize checked radio Red, got focus elsewhere")
+	if !tester.Focused("Rect") {
+		t.Fatalf("expected Tab to enter at Rect")
 	}
 	tester.Key(0, ui.KeyHome)
 	uitest.AssertRovingFocus(t, tester, ui.Horizontal, []string{"Rect", "Arrow", "Red", "Blue"})
@@ -169,10 +165,10 @@ func TestToolbarRovingFocusAndRoles(t *testing.T) {
 	if err := tester.Click("Blue"); err != nil {
 		t.Fatalf("click Blue: %v", err)
 	}
-	if activeColor != "Blue" {
-		t.Fatalf("activeColor=%q, want Blue", activeColor)
+	if activeColor.Peek() != "Blue" {
+		t.Fatalf("activeColor=%q, want Blue", activeColor.Peek())
 	}
-	blueInfo, ok := tester.Access("Blue")
+	blueInfo, ok := tester.AccessNamed("Blue")
 	if !ok || blueInfo.Role != ui.RoleRadio || !blueInfo.Checked {
 		t.Fatalf("Blue access info: ok=%v role=%v checked=%v", ok, blueInfo.Role, blueInfo.Checked)
 	}
@@ -227,54 +223,49 @@ func TestPlaceFloatingFlipClampAndRTL(t *testing.T) {
 	}
 }
 
-func TestShouldDismissEscapeAndOutside(t *testing.T) {
-	open := true
+func TestOnDismissEscapeAndOutside(t *testing.T) {
+	open := ui.NewSignal(true)
 	var reason behaviors.DismissReason
-
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Children(func() {
-			if open {
-				panel := ui.Box(c.Key("panel")).Absolute().Top(40).Left(40).Size(120, 80)
-				if ok, r := behaviors.ShouldDismiss(c, panel, behaviors.DismissOptions{}); ok {
-					open = false
-					reason = r
-				}
-			}
+	tester := ui.NewTester(func() {
+		ui.Show(open, func() {
+			panel := ui.Box().Key("panel").Style(s.Position(s.Absolute), s.Top(40), s.Left(40), s.Width(120), s.Height(80))
+			behaviors.OnDismiss(panel, behaviors.DismissOptions{}, func(r behaviors.DismissReason) {
+				open.Set(false)
+				reason = r
+			})
 		})
 	}, 400, 300)
-
 	tester.Key(0, ui.KeyEscape)
-	if open || reason != behaviors.DismissEscape {
-		t.Fatalf("Escape dismiss: open=%v reason=%v", open, reason)
+	if open.Peek() || reason != behaviors.DismissEscape {
+		t.Fatalf("Escape dismiss: open=%v reason=%v", open.Peek(), reason)
 	}
-
-	open = true
+	open.Set(true)
 	reason = behaviors.DismissNone
 	tester.Frame()
-	tester.ClickAt(10, 10)
-	if open || reason != behaviors.DismissOutsidePress {
-		t.Fatalf("Outside dismiss: open=%v reason=%v", open, reason)
+	tester.ClickAt(ui.Point{X: 10, Y: 10})
+	if open.Peek() || reason != behaviors.DismissOutsidePress {
+		t.Fatalf("Outside dismiss: open=%v reason=%v", open.Peek(), reason)
 	}
 }
 
 func TestNavListVerticalHorizontalRTLAndTypingGuard(t *testing.T) {
-	selected := 0
+	selected := ui.NewSignal(0)
 	labels := []string{"Library", "Playlist", "Settings"}
-	query := ""
+	query := ui.NewSignal("")
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(12).Children(func() {
-			nav := behaviors.NavList(c.Key("nav"), &selected, len(labels), behaviors.NavListOptions{
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Gap(12)).Children(func() {
+			nav := behaviors.NavList(selected, len(labels), behaviors.NavListOptions{
 				Label: "Sections",
 			})
-			nav.Root.Gap(4).Children(func() {
+			nav.Root.Style(s.Gap(4)).Children(func() {
 				for i, lb := range labels {
-					nav.Item(c.Key(lb), i, lb).Size(100, 28).Children(func() {
-						ui.Text(c, lb)
+					nav.Item(i, lb).Key(lb).Style(s.Width(100), s.Height(28)).Children(func() {
+						ui.Text(lb)
 					})
 				}
 			})
-			ui.TextInput(c.Key("search"), &query).Width(120).Label("Search")
+			ui.TextInput(query).Key("search").Style(s.Width(120)).Label("Search")
 		})
 	}, 400, 160)
 
@@ -285,30 +276,30 @@ func TestNavListVerticalHorizontalRTLAndTypingGuard(t *testing.T) {
 	})
 	uitest.AssertThemeParity(t, tester, uitest.AuditOptions{RequireFocusable: true})
 
-	if info, ok := tester.Access("Sections"); !ok || info.Role != ui.RoleTabList {
+	if info, ok := tester.AccessNamed("Sections"); !ok || info.Role != ui.RoleTabList {
 		t.Fatalf("Sections info=%+v ok=%v, want RoleTabList", info, ok)
 	}
-	if info, ok := tester.Access("Library"); !ok || info.Role != ui.RoleTab || !info.Selected {
+	if info, ok := tester.AccessNamed("Library"); !ok || info.Role != ui.RoleTab || !info.Selected {
 		t.Fatalf("Library info=%+v ok=%v, want selected RoleTab", info, ok)
 	}
 
 	if err := tester.Click("Settings"); err != nil {
 		t.Fatalf("click Settings: %v", err)
 	}
-	if selected != 2 {
-		t.Fatalf("after click Settings: selected=%d, want 2", selected)
+	if selected.Peek() != 2 {
+		t.Fatalf("after click Settings: selected=%d, want 2", selected.Peek())
 	}
 	tester.Key(0, ui.KeyDown) // clamped at end
-	if selected != 2 {
-		t.Fatalf("KeyDown at end: selected=%d, want 2", selected)
+	if selected.Peek() != 2 {
+		t.Fatalf("KeyDown at end: selected=%d, want 2", selected.Peek())
 	}
 	tester.Key(0, ui.KeyHome)
-	if selected != 0 {
-		t.Fatalf("KeyHome: selected=%d, want 0", selected)
+	if selected.Peek() != 0 {
+		t.Fatalf("KeyHome: selected=%d, want 0", selected.Peek())
 	}
 	tester.Key(0, ui.KeyEnd)
-	if selected != 2 {
-		t.Fatalf("KeyEnd: selected=%d, want 2", selected)
+	if selected.Peek() != 2 {
+		t.Fatalf("KeyEnd: selected=%d, want 2", selected.Peek())
 	}
 
 	// Typing in a text input suppresses NavList arrow navigation.
@@ -316,20 +307,20 @@ func TestNavListVerticalHorizontalRTLAndTypingGuard(t *testing.T) {
 		t.Fatalf("click Search: %v", err)
 	}
 	tester.Key(0, ui.KeyUp)
-	if selected != 2 {
-		t.Fatalf("KeyUp while typing changed selected to %d", selected)
+	if selected.Peek() != 2 {
+		t.Fatalf("KeyUp while typing changed selected to %d", selected.Peek())
 	}
 
 	// Horizontal RTL mirrors Left/Right.
-	hSel := 0
-	hTester := ui.NewTester(func(c *ui.Context) {
-		nav := behaviors.NavList(c.Key("hnav"), &hSel, len(labels), behaviors.NavListOptions{
+	hSel := ui.NewSignal(0)
+	hTester := ui.NewTester(func() {
+		nav := behaviors.NavList(hSel, len(labels), behaviors.NavListOptions{
 			Label:       "Tabs",
 			Orientation: ui.Horizontal,
 		})
-		nav.Root.Gap(4).Children(func() {
+		nav.Root.Style(s.Gap(4)).Children(func() {
 			for i, lb := range labels {
-				nav.Item(c.Key(lb), i, lb).Size(80, 28)
+				nav.Item(i, lb).Key(lb).Style(s.Width(80), s.Height(28))
 			}
 		})
 	}, 360, 80)
@@ -337,30 +328,27 @@ func TestNavListVerticalHorizontalRTLAndTypingGuard(t *testing.T) {
 	hTester.Frame()
 	hTester.Key(0, ui.KeyTab)
 	hTester.Key(0, ui.KeyLeft)
-	if hSel != 1 {
-		t.Fatalf("RTL KeyLeft: hSel=%d, want 1", hSel)
+	if hSel.Peek() != 1 {
+		t.Fatalf("RTL KeyLeft: hSel=%d, want 1", hSel.Peek())
 	}
 	hTester.Key(0, ui.KeyRight)
-	if hSel != 0 {
-		t.Fatalf("RTL KeyRight: hSel=%d, want 0", hSel)
+	if hSel.Peek() != 0 {
+		t.Fatalf("RTL KeyRight: hSel=%d, want 0", hSel.Peek())
 	}
 }
 
 func TestRadioGroupRovingFocusAndSelection(t *testing.T) {
-	chosen := "Blue"
+	chosen := ui.NewSignal("Blue")
 	choices := []string{"Auto", "Blue", "Purple"}
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		rg := behaviors.RadioGroup(c.Key("accent"), behaviors.RadioGroupOptions{
+	tester := ui.NewTester(func() {
+		rg := behaviors.RadioGroup(behaviors.RadioGroupOptions{
 			Label: "Accent Color",
 		})
-		rg.Root.Gap(6).Children(func() {
+		rg.Root.Key("accent").Style(s.Gap(6)).Children(func() {
 			for _, name := range choices {
-				if rg.Item(c.Key(name), name, chosen == name, behaviors.RadioItemOptions{
-					Tooltip: name,
-				}).Size(48, 24).Clicked() {
-					chosen = name
-				}
+				rg.Item(name, func() bool { return chosen.Get() == name }, behaviors.RadioItemOptions{Tooltip: name}).
+					Key(name).Style(s.Width(48), s.Height(24)).OnClick(func() { chosen.Set(name) })
 			}
 		})
 	}, 360, 80)
@@ -373,7 +361,7 @@ func TestRadioGroupRovingFocusAndSelection(t *testing.T) {
 	uitest.AssertThemeParity(t, tester, uitest.AuditOptions{RequireFocusable: true})
 	uitest.AssertDirectionParity(t, tester, uitest.AuditOptions{RequireFocusable: true})
 
-	if info, ok := tester.Access("Accent Color"); !ok || info.Role != ui.RoleRadioGroup {
+	if info, ok := tester.AccessNamed("Accent Color"); !ok || info.Role != ui.RoleRadioGroup {
 		t.Fatalf("Accent Color info=%+v ok=%v, want RoleRadioGroup", info, ok)
 	}
 
@@ -388,10 +376,10 @@ func TestRadioGroupRovingFocusAndSelection(t *testing.T) {
 	if err := tester.Click("Purple"); err != nil {
 		t.Fatalf("click Purple: %v", err)
 	}
-	if chosen != "Purple" {
-		t.Fatalf("chosen=%q, want Purple", chosen)
+	if chosen.Peek() != "Purple" {
+		t.Fatalf("chosen=%q, want Purple", chosen.Peek())
 	}
-	if info, ok := tester.Access("Purple"); !ok || info.Role != ui.RoleRadio || !info.Checked {
+	if info, ok := tester.AccessNamed("Purple"); !ok || info.Role != ui.RoleRadio || !info.Checked {
 		t.Fatalf("Purple info=%+v ok=%v, want checked RoleRadio", info, ok)
 	}
 }

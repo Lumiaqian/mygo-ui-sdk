@@ -1,80 +1,41 @@
-# Testing and Accessibility (`ui.Tester` + `uitest`)
+# Accessibility, clipping and snapshots
 
-Run tests windowlessly with `ui.NewTester` inside standard `go test`.
+Mount the same retained view with `ui.NewTester(view, width, height)`. Use `ui.NewTesterWith` when initial appearance or preferences matter. Tests using `t.Parallel()` call `ui.TakeTurn(t)` before creating a tester or reading and writing its signals.
 
-## 1. Minimum test for every new or refactored view
+## Interaction and names
 
-```go
-tester := ui.NewTester(viewFn, 800, 600)
+- `AssertAgentReady` checks roles, visible required names and focusability. Use `RequiredInteractive` to verify that a named element can be operated. Enable `DisallowRawKeyNames` to catch development keys used as radio-group or tab-list labels.
+- `AssertThemeParity` and `AssertDirectionParity` check accessibility across appearance and direction. `AssertKeyboardTabOrder` and `AssertRovingFocus` check tab order, arrows, wrap and Home/End.
+- Give the editor its own `Label` even when a separate visible row text names the setting. Exercise editing and the relevant shortcuts while it holds focus.
+- Use `tt.AccessNamed`, `tt.AccessByRole` and `uitest.Snapshot` to inspect semantics. Pointer regressions should use actual hit tests such as `tt.ClickAt(ui.Point{X: x, Y: y})` and `tt.Press`/`MoveTo`/`Release`. Verify the resulting state and focus.
 
-opts := uitest.AuditOptions{
-	RequiredLabels:   []string{"Save", "Cancel"},
-	RequireFocusable: true,
-}
-uitest.AssertAgentReady(t, tester, opts)
-uitest.AssertThemeParity(t, tester, opts)
-uitest.AssertDirectionParity(t, tester, opts)
-```
+## Detect clipping
 
-## 2. What `uitest.Audit` catches
-
-- `FindingUnnamedControl`: any interactive or focusable node with empty `Name`.
-- `FindingDuplicateName`: multiple visible interactive controls sharing the same `Name` (breaks unambiguous agent targeting).
-- `FindingMissingRequired`: a label listed in `RequiredLabels` or `RequiredInteractive` is absent from the visible accessibility tree.
-- `FindingNonInteractiveRole`: a label listed in `RequiredInteractive` exists only as a passive container (e.g., raw `ui.Row`/`ui.Box` with `.Clicked()` instead of `ui.ButtonBase` or `behaviors`).
-- `FindingNotFocusable`: an enabled interactive control is missing `Focusable` (when `RequireFocusable: true`).
-
-## 3. Keyboard navigation verification
-
-- `uitest.AssertKeyboardTabOrder(t, tester, []string{"First", "Second"})` checks sequential `Tab` order.
-- `uitest.AssertRovingFocus(t, tester, ui.Horizontal, []string{"A", "B", "C"})` checks arrow keys, wrap-around, `Home`, and `End` inside a `FocusGroup`.
-- Use `uitest.Snapshot(tester)` in failure logs to inspect every visible accessible node's `Role`, `Name`, `Value`, `Checked`, `Focusable`, and `Bounds`.
-
-## 4. Editable fields, shortcuts and clipboard side effects
-
-Give the editable element its own accessible name, for example
-`ui.TextInput(c, &draft).Label("Annotation")`. A populated value can still
-belong to an unnamed field. Audit the frame with the editor open.
-
-Guard window shortcuts with `!c.FocusTakesText()` before calling
-`c.Shortcut(...)`. Exercise the same key with the field unfocused and
-focused. Use `tester.TypeKey(0, ui.Key1, "1")` to check both the resulting
-text and the absence of a tool change.
-
-For view-local text copies, use `c.Services().WriteClipboard(text)` and
-assert `tester.Clipboard()`. For application code using native clipboard
-APIs, inject a copy callback and capture its argument in the test.
-`ui.NewTester` supplies a headless host. An off-main-thread
-`mygo.RunOnMain` waits for the native event loop, so exercise that path in
-a native integration test with a running loop.
-
-## First-screen controls
-
-Render independent testers at the default window size and at the same width
-with enough height for the full controls. Navigate both to the same state
-and settle animations. For controls whose positions should stay fixed, check
-their visible bounds and the viewport rectangle in logical units:
+`AccessInfo.Bounds` is a clipped intersection. A partially visible node can retain `Offscreen=false`, so an assertion that `X+W <= windowWidth` can pass on a clipped button.
 
 ```go
-if err := uitest.CheckFirstScreen(viewport, full, ui.Rect{W: 500, H: 488}, ui.RoleRadio, "HEX", "RGB"); err != nil {
-    t.Fatal(err)
+var cut ui.Reader[bool]
+view := func() {
+    name := ui.Text("Library preferences")
+    cut = name.Truncated()
 }
+tt := ui.NewTester(view, 390, 620)
+uitest.AssertNoClip(t, tt, nil, uitest.ClipOptions{
+    Viewport: ui.Size{Width: 390, Height: 620},
+    Text: []uitest.ClipProbe{{
+        Target: uitest.ClipTarget{Role: ui.RoleText, Name: "Library preferences"},
+        Truncated: cut,
+    }},
+})
 ```
 
-## Optional visual review
+Use a separately settled reference tester or let the checker expand the existing viewport in both dimensions. The checker compares visible bounds with the laid-out bounds and the expanded reference. Register a `Truncated()` reader in the view for text that must fit, including text inside accessibility leaf controls. As dimensions change, `Element.Size()` and text observations are updated after layout.
 
-Call `uitest.SaveThemeSnapshots(tester, os.Getenv("PREVIEW_DIR"), "toolbar", initialDark)`
-and check the returned error. An empty directory skips capture. Inspect the
-light and dark PNGs for contrast and layout. Pass the current tester theme
-for restoration. Each capture advances simulated time by one second, so use
-a stable fixture for countdowns or other time-sensitive states. For golden
-comparisons, advance finite animations to their endpoint before capture.
-Light and dark are captured one simulated second apart. For a looping
-indicator or a specific transition frame, render a fixed progress value in
-the fixture so both themes show the same phase.
+Use `IgnoreClip` for specific expected scroll or crop targets. Use `AllowTruncation` for an intentional ellipsis while retaining geometry checks on the same node. Match repeated role and name pairs with zero-based `Occurrence`. Use `CheckFirstScreen` for named, focusable controls in a fixed first-screen area at the same width. Use the two-axis check to test horizontal clipping.
 
-## Headless validation
+## Release review
 
-Run `CGO_ENABLED=0 go test -count=1 ./...`, then
-`go test -race -count=1 ./...` and `go vet ./...`.
-In application modules declaring the MyGo tool, also run `go tool mygo vet .`.
+- Run `AssertResponsiveMatrix` for supported locales, light/dark appearance, 100%/150% text scale, minimum/default viewport and preferences including `ReduceTransparency` and `HighContrast`. Check English at 150% in the minimum window on every release. Use named cases and `Prepare` to exercise open overlays.
+- Set `SNAPSHOT_DIR` or `MatrixOptions.SnapshotDir` to keep PNGs for inspection. Keep offscreen evidence distinct from real macOS window captures.
+- Verify heading geometry against native controls, long segmented labels and focus, selected/hovered menu options and their checkmark, and scroll start/end. Check clipping separately in the footer and inside the scroll area.
+- Run `go test -race ./...`, `CGO_ENABLED=0 go test ./...`, and the pinned `mygo vet .`. Investigate unexpected `Tester.Untracked()`, `StaticEffects()` or `OwnedWrites()` entries in new retained views.

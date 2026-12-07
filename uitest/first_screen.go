@@ -8,7 +8,7 @@ import (
 // CheckFirstScreen checks named controls of one role in two settled frames of
 // the same view. Render full at the same width with enough height to expose
 // the complete controls. Use for targets anchored to the top of the view.
-func CheckFirstScreen(viewport, full *ui.Tester, area ui.Rect, role ui.Role, names ...string) error {
+func CheckFirstScreen(viewport, full *ui.Tester, area ui.Rect, role ui.AccessRole, names ...string) error {
 	for _, name := range names {
 		if name == "" {
 			return fmt.Errorf("first screen: missing control name")

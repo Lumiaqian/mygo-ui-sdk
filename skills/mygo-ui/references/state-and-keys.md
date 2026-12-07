@@ -1,22 +1,13 @@
-# Immediate-Mode State, Keys, and Focus
+# Retained state, keys and focus
 
-## 1. `Context.Key` vs `Element.Key`
+- Make the view with `func()`. Constructors such as `ui.Row()` and `ui.Button("Save")` use the current parent. A `Children(func(){...})` callback mounts its children when called.
+- Use `ui.NewSignal` for a comparable model value and `ui.NewSignalFunc` for slices and other non-comparable values. Read with `Get` inside a style, text binding or derived memo. Use `Peek` for a snapshot or a reading in a handler that should not subscribe. A plain read in the view body will not update that part of the view.
+- A stable `.Key(modelID)` identifies a retained element. Use `ui.For` for dynamic keyed collections, `ui.Show` for conditional children and `ui.Dynamic` for a child that changes type. The controls in a `SegmentedBase` are made with successive `Segment()` calls. A popup's `SelectParts.Item(value)` owns the identity it uses for interaction.
+- Use `OnClick`, `OnChange` and `OnKey` for user actions. `ui.Watch` separates tracked reads from changes made in its apply callback. Use `ui.Effect` for observing signals for an external effect. Start with tracked reads on all live paths. Use `ui.OnCleanup` for resources tied to the component.
+- Use `ui.Animate` for style transitions and `ui.Spring` or `ui.NewAnimated` for continuous values. A drag can jump the animated value as it follows the pointer and then spring from the displayed position. Read signal values with `Peek` in a custom `Draw`, then subscribe with an effect that calls `el.Repaint()`.
+- Keep `ui.Element` on the UI thread and check `Valid()` when keeping a reference beyond its mount. Use `AutoFocus` for initial focus and `Focus()` in handlers. When dynamic layout changes, reuse the mounted control and its focus.
+- Capture `c := ui.Current()` while a window is current. In background work, call `c.Post(func(){ ... })` or `win.Update(...)` for UI mutations. Register shortcuts with `ui.Shortcut` or `Element.OnShortcut`. Use `c.FocusTakesText()` inside the handler when a shortcut would intercept editing.
+- Read `el.Bounds()` and `el.Truncated()` after layout. Bind `el.Size()` and `ui.Current().TitleBar()` when geometry should follow a resize.
+- Construct color values with `s.RGB` or `s.RGBA`. A `s.Color{...}` literal lacks the marker required by style attributes. Resolve palette tokens before mixing concrete colors. Call widget-specific methods before a generic element operation that returns `ui.Element`.
 
-- Stateful bases (`SelectBase`, `SegmentedBase`, `TabsBase`, `TreeBase`, `MenuBase`) and any widgets inside loops MUST receive a stable key via `c.Key(...)` **before** construction.
-- Stable keys preserve `ui.Local`, `AnimateTo`, focus, scroll offset, and automation IDs across frames when sibling order changes.
-- Key loop items by semantic ID (e.g., `c.Key("color-"+col.ID)`), not fragile slice index when items can reorder or hide.
-- **Always key containers that follow conditional siblings** (such as floating toolbars, HUDs, or preview layers inside an overlay root). Because MyGo derives child IDs from `keyedID(parentID, key)`, an unkeyed ancestor shifts every descendant's ID whenever an earlier conditional sibling mounts or unmounts—dropping focus, breaking hover, and swallowing clicks even when children themselves are keyed.
-
-## 2. `ui.Local` and cleanup
-
-- Store transient interaction state (drag state, hover timers, local animation bookkeeping) with `ui.Local(el, "my-key", initFn)`.
-- If the stored value implements `io.Closer`, MyGo calls `Close()` once on the main thread when the element leaves the tree. Keep `Close()` non-blocking (cancel a context, do not wait for goroutines).
-
-## 3. Ephemeral values
-
-- `ui.Element` and `*Base` part structs expire at the end of the build pass. Never store them on structs or pass them to goroutines.
-- Capture `c.Services()` for background invalidation (`Services.Invalidate()`) and `ui.Handle` / `FocusBind` for persistent focus control.
-
-## 4. Drag release animation frames
-
-- Releasing a drag does not emit a click event, so an element animating back to its resting position can stall unless the drag frame schedules a follow-up frame via `c.After(16 * time.Millisecond)`. `behaviors.TrackDrag` handles this automatically.
+Explicit zero style values override defaults. State selectors such as `s.Hover` take static attributes. Use a dynamic outer attribute to compute a state style when the values change.

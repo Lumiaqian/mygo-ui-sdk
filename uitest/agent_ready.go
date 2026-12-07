@@ -2,6 +2,7 @@ package uitest
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -18,12 +19,13 @@ const (
 	FindingMissingRequired    FindingKind = "missing_required"
 	FindingNotFocusable       FindingKind = "not_focusable"
 	FindingNonInteractiveRole FindingKind = "non_interactive_role"
+	FindingRawKeyName         FindingKind = "raw_key_name"
 )
 
 // Finding describes one issue detected in the last rendered accessibility tree.
 type Finding struct {
 	Kind   FindingKind
-	Role   ui.Role
+	Role   ui.AccessRole
 	Name   string
 	Detail string
 }
@@ -41,21 +43,23 @@ type AuditOptions struct {
 	RequiredLabels []string
 	// RequiredInteractive lists accessible names that must appear as visible,
 	// interactive roles (and focusable when not disabled and RequireFocusable is true).
-	// This catches raw ui.Box/ui.Row elements that call Clicked() without ui.ButtonBase.
+	// This catches raw ui.Box/ui.Row elements that use OnClick without ui.ButtonBase.
 	RequiredInteractive []string
 	// AllowDuplicateNames exempts specific names from duplicate interactive label checks.
 	AllowDuplicateNames []string
 	// IgnoreUnnamedRoles exempts specific roles from unnamed-control checks.
-	IgnoreUnnamedRoles []ui.Role
+	IgnoreUnnamedRoles []ui.AccessRole
 	// RequireFocusable checks that enabled, visible interactive controls are keyboard focusable.
 	RequireFocusable bool
-	// IgnoreOffscreen skips offscreen nodes (enabled by default when IncludeOffscreen is false).
+	// IncludeOffscreen also audits nodes outside the visible area.
 	IncludeOffscreen bool
+	// DisallowRawKeyNames catches names such as set-app on choice groups.
+	DisallowRawKeyNames bool
 }
 
 // SnapshotEntry is a compact representation of an accessible node for agent diagnostics.
 type SnapshotEntry struct {
-	Role         ui.Role
+	Role         ui.AccessRole
 	Name         string
 	Value        string
 	Description  string
@@ -95,7 +99,7 @@ func Snapshot(t *ui.Tester) []SnapshotEntry {
 }
 
 // FindByRole returns all AccessInfo nodes matching role in the last frame.
-func FindByRole(t *ui.Tester, role ui.Role) []ui.AccessInfo {
+func FindByRole(t *ui.Tester, role ui.AccessRole) []ui.AccessInfo {
 	var out []ui.AccessInfo
 	for _, n := range t.AccessAll() {
 		if n.Role == role {
@@ -106,7 +110,7 @@ func FindByRole(t *ui.Tester, role ui.Role) []ui.AccessInfo {
 }
 
 // InteractiveRole reports whether r is a control role an agent or keyboard user acts on directly.
-func InteractiveRole(r ui.Role) bool {
+func InteractiveRole(r ui.AccessRole) bool {
 	switch r {
 	case ui.RoleButton,
 		ui.RoleLink,
@@ -132,6 +136,8 @@ func InteractiveRole(r ui.Role) bool {
 	}
 }
 
+var rawKeyName = regexp.MustCompile(`^[a-z][a-z0-9]*([-_][a-z0-9]+)+$`)
+
 // Audit inspects t.AccessAll() and returns accessibility / agent-readiness findings.
 func Audit(t *ui.Tester, opts AuditOptions) []Finding {
 	nodes := t.AccessAll()
@@ -140,7 +146,7 @@ func Audit(t *ui.Tester, opts AuditOptions) []Finding {
 	seenNames := map[string]struct{}{}
 	nodesByName := map[string][]ui.AccessInfo{}
 	interactiveCounts := map[string]int{}
-	interactiveRoles := map[string]ui.Role{}
+	interactiveRoles := map[string]ui.AccessRole{}
 
 	for _, n := range nodes {
 		if n.Offscreen && !opts.IncludeOffscreen {
@@ -152,6 +158,9 @@ func Audit(t *ui.Tester, opts AuditOptions) []Finding {
 			nodesByName[name] = append(nodesByName[name], n)
 		}
 
+		if opts.DisallowRawKeyNames && (n.Role == ui.RoleRadioGroup || n.Role == ui.RoleTabList) && rawKeyName.MatchString(name) {
+			findings = append(findings, Finding{FindingRawKeyName, n.Role, name, "use a localized accessible group name"})
+		}
 		interactive := InteractiveRole(n.Role)
 		if !interactive && !n.Focusable {
 			continue
@@ -222,7 +231,7 @@ func Audit(t *ui.Tester, opts AuditOptions) []Finding {
 		}
 		var hasInteractive bool
 		var hasFocusable bool
-		var firstRole ui.Role
+		var firstRole ui.AccessRole
 		for _, m := range matches {
 			if firstRole == 0 {
 				firstRole = m.Role

@@ -1,75 +1,37 @@
-# Composable Behaviors (`mygo-ui-sdk/behaviors`)
+# Composable behaviors
 
-Every behavior operates in MyGo's immediate-mode frame pass using public `ui` APIs only.
+The SDK uses the public retained MyGo UI API. Apply styling with `github.com/egoist/mygo/style`.
 
-## 1. `behaviors.TrackDrag` and `behaviors.SwitchTrack`
+## Pointer and selection
 
-Use `TrackDrag` for any 1D draggable thumb or lens that must distinguish a tap from a drag and schedule frames during drag so release animations settle:
+`TrackDrag(el, rest, opts, onEnd)` follows a primary pointer press and reports drag state as a reader. It uses window coordinates and clamps to the fixed or reactive bounds. `onEnd` receives the completed release and `WasDrag`, while cancellation just clears the gesture.
 
 ```go
-res := behaviors.SwitchTrack(c.Key("auto-sync"), &app.sync, behaviors.SwitchTrackOptions{
-	Label:    "Auto Sync",
-	Min:      3,
-	Max:      20,
-	Disabled: disabled,
+res := behaviors.SwitchTrack(sync, behaviors.SwitchTrackOptions{
+    Label: "Auto Sync", Min: 0, Max: 22,
 })
-// Style res.Switch and paint the knob using res.Target / res.Progress / res.Active.
+res.Switch.Key("auto-sync").Style(s.Width(120), s.Height(32))
 ```
 
-## 2. `behaviors.SegmentedTrack` and `behaviors.SegmentedGroup`
+Bind the knob to `res.Target` and use `res.Drag` for the press, motion and release. `SegmentedTrack` provides a single-focus continuous track with tap, snap, RTL-aware arrows, Home, End and keyboard activation. For a discrete group use `SegmentedGroup` and call `Segment()` in label order inside `Track.Children`.
 
-- Use `SegmentedTrack` when a single glass lens drags continuously across segments:
-  - Handles pointer drag + snap, tap-to-segment, `Enter`/`Space` cycle, and focused `Left`/`Right` (RTL-aware), `Home`, `End`.
-  - Sets stable `.Label(opts.Label)` and dynamic `.Value(labels[*selected])`.
-- Use `SegmentedGroup` when each segment is its own focusable button on `ui.SegmentedBase`.
-
-## 3. `behaviors.Toolbar`
-
-Creates a `RoleToolbar` + `FocusGroup(orient)` container with zero visual chrome:
+## Toolbar and navigation
 
 ```go
-tb := behaviors.Toolbar(c.Key("tools"), behaviors.ToolbarOptions{
-	Label: "Annotation Tools",
-})
-tb.Root.Gap(4).Children(func() {
-	if tb.Toggle(c.Key("rect"), "Rect", active == ToolRect, behaviors.ToolbarItemOptions{
-		Tooltip:     "Rectangle (1)",
-		ShortcutKey: ui.Key1,
-	}).Size(28, 28).Clicked() {
-		active = ToolRect
-	}
-	if tb.RadioItem(c.Key("red"), "Red", color == Red, behaviors.ToolbarItemOptions{}).Size(18, 18).Clicked() {
-		color = Red
-	}
+active := ui.NewSignal("rect")
+tb := behaviors.Toolbar(behaviors.ToolbarOptions{Label: "Annotation Tools"})
+tb.Root.Key("tools").Style(s.Gap(4)).Children(func() {
+    tb.Toggle("Rectangle", func() bool { return active.Get() == "rect" },
+        behaviors.ToolbarItemOptions{Tooltip: "Rectangle"}).
+        Key("rect").Style(s.Width(28), s.Height(28)).
+        OnClick(func() { active.Set("rect") })
 })
 ```
 
-## 4. `behaviors.PlaceFloating`
+- `Toolbar` provides a roving `RoleToolbar` with `Button`, `Toggle` and `RadioItem` builders. The first focusable item is the initial Tab entry in MyGo 1.0.
+- `NavList(selected, count, opts)` exposes a tab list and labeled `Item(index, label)` buttons. It supports directional selection, Home and End while focus is in the list. An editor inside it retains editing keys. Enable `Wrap` for looping.
+- `RadioGroup` provides roving radio items with a single Tab stop, checked-item entry and Home/End. Pass a binding to `Item(label, active, opts)` for live selection.
+- `PlaceFloating` is pure geometry for anchored panels, including side flips, viewport margins and RTL alignment. For a MyGo popup, prefer `ui.Placement`.
+- `OnDismiss(surface, opts, close)` registers outside press and Escape for a mounted overlay. Use it while the overlay is present.
 
-Pure geometry helper for floating toolbars, loupes, and popovers:
-- Tries `PreferredSide`, flips to the opposite side if it overflows `viewport`, optionally falls back inside `anchor` (`InsideFallback: true`), clamps to `Margin`, and mirrors `AlignStart`/`AlignEnd` under `ui.RightToLeft`.
-
-## 5. `behaviors.NavList`
-
-Headless `RoleTabList` + `RoleTab` switcher for sidebar or horizontal navigation bars:
-- Handles `Up`/`Down` (vertical, default) or `Left`/`Right` (horizontal, RTL-aware) plus `Home`/`End`, suppressed automatically when `c.FocusTakesText()` is true.
-- Clamps at ends by default (`Wrap: true` to loop). Style `nav.Root` before `nav.Root.Children(...)` and build each entry with `nav.Item(c.Key(id), i, label)`.
-
-## 6. `behaviors.RadioGroup`
-
-Headless `RoleRadioGroup` + `FocusGroup(orient)` container for custom swatch rows or card choice grids:
-- Style `rg.Root` before `rg.Root.Children(...)` and build choices with `rg.Item(c.Key(id), label, active, behaviors.RadioItemOptions{...})`.
-- Inherits single Tab stop (landing on the checked radio), arrow-key roving focus, and `Home`/`End`.
-
-## 7. `behaviors.ShouldDismiss`
-
-Checks `Escape` (optionally suppressed while `c.FocusTakesText()`) and `surface.PressedOutside()`, returning `(dismissed, reason)`.
-
-### Multi-state floating controls
-
-Reserve a fixed slot for each persistent action across countdown, audio,
-busy, and pre/post-export states. Give it the same key and position when
-its icon or label changes. Keep status text in a separate slot. Check bounds
-for persistent controls across transitions and exercise arrow keys on the
-enabled actions. If a focused action disappears, move focus to a named,
-enabled neighbor and check the next arrow press.
+Keep persistent actions in stable slots as labels or icons change. If a focused action disappears, move focus to a named enabled neighbor and verify the next key press.

@@ -15,8 +15,19 @@ func WindowRadius(w *mygo.Window, fallback float32) float32 {
 	}
 	return radius
 }
-func TextSize(c *ui.Context, size float32) float32 {
-	scale := c.Preferences().TextScale
+
+// TextSize scales an explicit metric by the current accessibility setting.
+func TextSize(size float32) float32 {
+	return scaleText(size, ui.Untrack(ui.Current().Preferences).TextScale)
+}
+
+// Capture the window so the binding can also run while it is being resized.
+func textSize(size float32) func() float32 {
+	prefs := ui.Current().Preferences
+	return func() float32 { return scaleText(size, prefs().TextScale) }
+}
+
+func scaleText(size, scale float32) float32 {
 	if scale <= 0 {
 		return size
 	}

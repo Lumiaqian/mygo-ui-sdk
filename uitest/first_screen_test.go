@@ -5,17 +5,18 @@ import (
 	"testing"
 
 	"github.com/Lumiaqian/mygo-ui-sdk/uitest"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func TestCheckFirstScreen(t *testing.T) {
 	render := func(height int) *ui.Tester {
-		return ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Children(func() {
-				ui.Box(c).Size(80, 40)
-				ui.ButtonBase(c.Key("save")).Label("Save").Size(80, 32)
+		return ui.NewTester(func() {
+			ui.Column().Children(func() {
+				ui.Box().Style(s.Width(80), s.Height(40), s.Shrink(0))
+				ui.ButtonBase().Key("save").Label("Save").Style(s.Width(80), s.Height(32), s.Shrink(0))
 			})
-		}, 120, height)
+		}, 120, float32(height))
 	}
 	full := render(140)
 	for _, tc := range []struct {

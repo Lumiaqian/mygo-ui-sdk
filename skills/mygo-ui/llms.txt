@@ -1,16 +1,15 @@
-# mygo-ui-sdk llms.txt
+# mygo-ui skill
 
-Index of guides for building accessible, agent-ready Go Native UI on github.com/egoist/mygo/ui.
+Guidance for MyGo v1.0.0-beta.2 and github.com/Lumiaqian/mygo-ui-sdk.
 
-## References
-- references/bases-and-roles.md — Choosing between MyGo ui.*Base controls, behaviors.*, and ARIA roles.
-- references/behaviors.md — API guide for behaviors: TrackDrag, SwitchTrack, SegmentedTrack, SegmentedGroup, Toolbar, NavList, RadioGroup, PlaceFloating, ShouldDismiss.
-- references/state-and-keys.md — Immediate-mode rules: Context.Key, ui.Local + io.Closer, Handle, FocusBind, and animation frame scheduling.
-- references/testing-and-a11y.md — Testing with ui.Tester and uitest (Audit, AssertAgentReady, AssertThemeParity, AssertDirectionParity, AssertRovingFocus, CheckFirstScreen, SaveThemeSnapshots).
-- references/localization-and-menus.md — Avoiding mixed-language menus and native dialogs in non-English MyGo apps (locales import, SetLanguages, Info.plist, WhenReady SetMenu).
+- [Skill rules](SKILL.md)
+- [Tahoe components and layout recipes](references/tahoe.md)
+- [Choose widgets, bases and roles](references/bases-and-roles.md)
+- [Composable behaviors](references/behaviors.md)
+- [Retained state, keys and focus](references/state-and-keys.md)
+- [Accessibility, clipping and snapshots](references/testing-and-a11y.md)
+- [Localization and menus](references/localization-and-menus.md)
+- [Upstream migration guide](https://github.com/egoist/mygo/blob/v1.0.0-beta.2/docs/ui/migration.md)
+- [Upstream Tester guide](https://github.com/egoist/mygo/blob/v1.0.0-beta.2/docs/ui/testing.md)
 
-## Go packages
-- github.com/Lumiaqian/mygo-ui-sdk/behaviors — Composable immediate-mode interaction behaviors.
-- github.com/Lumiaqian/mygo-ui-sdk/uitest — Accessibility, keyboard, RTL/theme, and agent-readiness conformance assertions.
-
-- [Tahoe components](references/tahoe.md): scoped palettes, content windows, floating HUDs and accessible controls.
+A view mounts once. Bind changing values to signals or functions. Style with github.com/egoist/mygo/style. Keep localized labels separate from keys. Test the minimum window at 150% in English, audit all supported modes and inspect native window behavior separately.

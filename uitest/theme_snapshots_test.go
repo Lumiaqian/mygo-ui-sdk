@@ -9,14 +9,18 @@ import (
 	"time"
 
 	"github.com/Lumiaqian/mygo-ui-sdk/uitest"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func TestSaveThemeSnapshots(t *testing.T) {
 	var dark bool
-	tester := ui.NewTester(func(c *ui.Context) {
-		dark = c.Theme().Dark
-		ui.Button(c, "Save")
+	var now func() time.Time
+	tester := ui.NewTester(func() {
+		c := ui.Current()
+		now = c.Now
+		ui.Effect(func() { dark = c.Theme().Dark })
+		ui.Button("Save")
 	}, 120, 80)
 	for _, initial := range []bool{false, true} {
 		tester.SetDark(initial)
@@ -49,20 +53,20 @@ func TestSaveThemeSnapshots(t *testing.T) {
 			}
 		}
 	}
-	before := tester.Now()
-	if err := uitest.SaveThemeSnapshots(tester, "", "toolbar", true); err != nil || !tester.Now().Equal(before) {
+	before := now()
+	if err := uitest.SaveThemeSnapshots(tester, "", "toolbar", true); err != nil || !now().Equal(before) {
 		t.Fatalf("empty directory advanced tester or returned %v", err)
 	}
 }
 
 func TestAnimatedThemeSnapshots(t *testing.T) {
-	target := float32(30)
-	tester := ui.NewTester(func(c *ui.Context) {
-		button := ui.Button(c.Key("expand"), "Go")
-		width := button.AnimateTo("width", target, ui.Animation{Duration: 8 * time.Second, Ease: ui.Linear})
-		button.Width(width)
+	target := ui.NewSignal(float32(30))
+	tester := ui.NewTester(func() {
+		button := ui.Button("Go").Key("expand")
+		width := ui.AnimateTo(target.Get, ui.Animation{Duration: 8 * time.Second, Ease: ui.Linear})
+		button.Style(s.Width(width.Get))
 	}, 200, 80)
-	target = 170
+	target.Set(170)
 	tester.Frame()
 	dir := t.TempDir()
 	capture := func(stem string) {
