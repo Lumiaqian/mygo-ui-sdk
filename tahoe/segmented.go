@@ -100,7 +100,7 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 
 	group := behaviors.SegmentedGroup(selected, behaviors.SegmentedGroupOptions{Label: opts.Label, Labels: opts.Labels})
 	track := group.Track.Key(opts.Key)
-	intrinsicWidth := func() s.Length {
+	intrinsicWidthPx := func() float32 {
 		maxText := float32(0)
 		for _, w := range widths.Get() {
 			maxText = max(maxText, w)
@@ -109,9 +109,9 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 		if opts.MaxWidth > 0 {
 			width = min(width, opts.MaxWidth)
 		}
-		return s.Px(width)
+		return width
 	}
-	track.Style(s.MinWidth(0), s.MaxWidth(s.Fill), s.AlignSelf(s.Start), s.Width(intrinsicWidth),
+	track.Style(s.MinWidth(0), s.MaxWidth(s.Fill), s.AlignSelf(s.Start), s.Width(intrinsicWidthPx),
 		s.Height(func() float32 { return h() + 2*segmentInset }),
 		s.Padding(segmentPadding), s.Align(s.Center), s.Radius(999), s.Shrink(1),
 		s.Background(func() s.Color { p := palette(); return ContentColor(p.Dark).Mix(p.Text, .08) }),
@@ -136,8 +136,14 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 		}
 		return i
 	}
+	layoutWidth := func() float32 {
+		if w := size.Get().Width; w > 0 {
+			return w
+		}
+		return intrinsicWidthPx()
+	}
 	geometry := ui.NewMemoFunc(func() []segmentSlot {
-		return segmentSlots(size.Get().Width, pad(), widths.Get(), rtl())
+		return segmentSlots(layoutWidth(), pad(), widths.Get(), rtl())
 	}, nil)
 	index := func() int { return min(max(selected.Get(), 0), n-1) }
 	rest := func() float32 { return geometry.Get()[visual(index())].center() }
@@ -152,28 +158,51 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 	}
 	x := ui.NewAnimated(ui.Untrack(rest), ui.Smooth)
 	followLens(x, target, dragged.Get)
+	// The first measured width replaces the seed geometry, not a selection.
+	measured := false
+	ui.Watch(func() bool { return size.Get().Width > 0 }, func(hasWidth, _ bool) {
+		if hasWidth && !measured {
+			measured = true
+			x.Jump(rest())
+		}
+	})
 	swell := lensSwell(pressed, x, target, c.Preferences)
 	shown := func() float32 {
 		slots := geometry.Get()
 		return min(max(slots[0].center(), x.Get()), slots[n-1].center())
 	}
-	shownWidth := func() float32 { return lensWidth(geometry.Get(), shown()) }
+	lensLength := func(points float32) s.Length {
+		if size.Get().Width > 0 {
+			return s.Px(points)
+		}
+		return s.Percent(100 * points / max(1, layoutWidth()-2*segmentInset))
+	}
 	track.Children(func() {
-		lens := ui.Box().Key("segment-lens").PassThrough(true).Style(s.Attach(s.AnchorLeft, s.AnchorCenter),
-			s.Left(func() float32 { return segmentPadding + shown() }), s.Radius(999),
-			s.Width(func() float32 { return shownWidth() + 4*swell.Get() }),
-			s.Height(func() float32 { return h() + 4*swell.Get() }))
-		styleLens(lens, swell, func() s.Color {
-			if palette().Dark {
-				return s.RGB(96, 98, 105)
-			}
-			return s.RGB(255, 255, 255)
+		// Before measurement, flex fits the seed slots to the track.
+		// Use the same proportions for the lens in a track-sized overlay.
+		ui.Box().PassThrough(true).Style(s.Position(s.Absolute),
+			s.Left(segmentPadding), s.Right(segmentPadding), s.Top(0), s.Bottom(0)).Children(func() {
+			lens := ui.Box().Key("segment-lens").PassThrough(true).Style(s.Attach(s.AnchorLeft, s.AnchorCenter),
+				s.Left(func() s.Length { return lensLength(shown()) }), s.Radius(999),
+				s.Width(func() s.Length { return lensLength(lensWidth(geometry.Get(), shown()) + 4*swell.Get()) }),
+				s.Height(func() float32 { return h() + 4*swell.Get() }))
+			styleLens(lens, swell, func() s.Color {
+				if palette().Dark {
+					return s.RGB(96, 98, 105)
+				}
+				return s.RGB(255, 255, 255)
+			})
 		})
 		items := make([]ui.Element, n)
 		for i, label := range opts.Labels {
 			slot := func() segmentSlot { return geometry.Get()[visual(i)] }
 			item := group.Segment().FocusRingOffset(0).Style(s.Width(func() float32 { return slot().width }), s.Height(h), s.Radius(999),
-				s.MinWidth(0), s.Shrink(0), s.Align(s.Center), s.Justify(s.Center), s.ZIndex(1))
+				s.MinWidth(0), s.Shrink(1), s.Grow(func() float32 {
+					if size.Get().Width > 0 {
+						return 0
+					}
+					return slot().width
+				}), s.Align(s.Center), s.Justify(s.Center), s.ZIndex(1))
 			items[i] = item
 			set := func(next int) {
 				if selected.Peek() != next {

@@ -63,6 +63,108 @@ func TestSegmentedCentersLensAndLabels(t *testing.T) {
 	}
 }
 
+func TestSegmentedShowFirstFrame(t *testing.T) {
+	const windowWidth = 360
+	labels := []string{"2×", "4×", "8×"}
+	for _, tc := range []struct {
+		name      string
+		fill      bool
+		container float32
+		direction ui.Direction
+	}{
+		{"intrinsic", false, windowWidth, ui.LeftToRight},
+		{"fill-width", true, windowWidth, ui.LeftToRight},
+		{"fill-width-rtl", true, windowWidth, ui.RightToLeft},
+		{"narrow-intrinsic", false, 100, ui.LeftToRight},
+		{"narrow-fill-width", true, 100, ui.LeftToRight},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shown := ui.NewSignal(false)
+			selected := ui.NewSignal(1)
+			var track ui.Element
+			var truncated ui.Reader[bool]
+			tt := ui.NewTesterWith(func() {
+				ui.Column().Style(s.Width(tc.container)).Children(func() {
+					ui.Show(shown, func() {
+						track = SegmentedControl(selected, SegmentedOptions{
+							Key: "magnification", Label: "Magnification", Labels: labels,
+							Compact: !tc.fill, FillWidth: tc.fill,
+						})
+						truncated = track.Truncated()
+					})
+				})
+			}, windowWidth, 80, ui.TesterOptions{Dark: true})
+			tt.SetDirection(tc.direction)
+			if _, ok := tt.AccessByRole(ui.RoleRadioGroup, "Magnification"); ok {
+				t.Fatal("segmented control is already mounted")
+			}
+
+			checkFrame := func(name string) float32 {
+				t.Helper()
+				saveEvidence(t, tt, "segmented-show-"+tc.name+"-"+name)
+				frame := tt.Image()
+				box := track.LayoutBounds()
+				if truncated.Peek() {
+					t.Fatalf("%s: a segment label was truncated", name)
+				}
+				var slots []ui.Rect
+				var rightmost float32
+				for _, label := range labels {
+					radio, ok := tt.AccessByRole(ui.RoleRadio, label)
+					if !ok || radio.Offscreen || radio.Bounds.W <= 0 || radio.Bounds.H <= 0 {
+						t.Fatalf("%s: %q is missing a visible slot: %+v", name, label, radio)
+					}
+					b := radio.Bounds
+					if b.X < box.X+segmentInset-1 || b.X+b.W > box.X+box.W-segmentInset+1 {
+						t.Fatalf("%s: %q slot %v extends outside track %v", name, label, b, box)
+					}
+					rightmost = max(rightmost, b.X+b.W)
+					slots = append(slots, b)
+					ink := false
+					for y := int(b.Y + 3); y < int(b.Y+b.H-3); y++ {
+						for x := int(b.X + 3); x < int(b.X+b.W-3); x++ {
+							p := frame.RGBAAt(x, y)
+							ink = ink || (p.R > 170 && p.G > 170 && p.B > 170)
+						}
+					}
+					if !ink {
+						t.Fatalf("%s: %q has a slot but no rendered text", name, label)
+					}
+				}
+
+				// Sample across the solid idle lens, above the label's ink.
+				want := slots[selected.Peek()]
+				left, right := int(box.X+box.W), int(box.X)
+				for x := int(box.X); x < int(box.X+box.W); x++ {
+					if frame.RGBAAt(x, int(want.Y+4)) == (color.RGBA{R: 96, G: 98, B: 105, A: 255}) {
+						left, right = min(left, x), max(right, x+1)
+					}
+				}
+				t.Logf("%s: track=%v slots=%v lens=[%d,%d)", name, box, slots, left, right)
+				if right <= left || math.Abs(float64(float32(left+right)/2-center(want).X)) > 1 {
+					t.Fatalf("%s: lens not centered on %q", name, labels[selected.Peek()])
+				}
+				return rightmost - box.X
+			}
+
+			checkFill := func(name string) {
+				t.Helper()
+				end := checkFrame(name)
+				if tc.fill && math.Abs(float64(end-(tc.container-segmentInset))) > 1 {
+					t.Fatalf("%s: slots did not fill the %gpt track: last edge=%g", name, tc.container, end)
+				}
+			}
+			shown.Set(true)
+			tt.Frame() // Image and access queries below read this first frame.
+			checkFill("frame-1")
+			if tc.fill {
+				tt.Frame()
+				checkFill("frame-2")
+			}
+		})
+	}
+}
+
 func TestReducedMotionLensFrames(t *testing.T) {
 	value := ui.NewSignal(float32(0))
 	pressed := ui.NewSignal(false)
