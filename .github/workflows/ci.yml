@@ -27,6 +27,31 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Prepare Linux text rendering
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpangocairo-1.0-0 fontconfig fonts-liberation fonts-noto-cjk
+          # The offscreen matrix asserts layout at specific point widths.
+          sdk_font_config="$RUNNER_TEMP/mygo-fonts.conf"
+          cat > "$sdk_font_config" <<'EOF'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <include>/etc/fonts/fonts.conf</include>
+            <alias binding="strong">
+              <family>system-ui</family>
+              <prefer><family>Liberation Sans</family></prefer>
+            </alias>
+            <alias binding="strong">
+              <family>sans-serif</family>
+              <prefer><family>Liberation Sans</family></prefer>
+            </alias>
+          </fontconfig>
+          EOF
+          printf 'FONTCONFIG_FILE=%s\n' "$sdk_font_config" >> "$GITHUB_ENV"
+          FONTCONFIG_FILE="$sdk_font_config" fc-match -f '%{family}\n' 'system-ui:lang=en'
+          FONTCONFIG_FILE="$sdk_font_config" fc-match -f '%{family}\n' ':lang=zh-cn'
       - name: Vet
         run: go vet ./...
       - name: Test without CGO
