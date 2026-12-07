@@ -130,7 +130,15 @@ func TestLibraryResponsiveMatrix(t *testing.T) {
 						RequireFocusable:    true, DisallowRawKeyNames: true,
 					}
 				},
-				Clip: func(c uitest.MatrixCase) uitest.ClipOptions { return uitest.ClipOptions{Text: probes} },
+				Clip: func(c uitest.MatrixCase) uitest.ClipOptions {
+					clip := uitest.ClipOptions{Text: probes}
+					if c.Size.Name == "narrow" && c.Accessibility.Preferences.TextScale > 1 {
+						// The last item can cross the scroll edge with stacked rows.
+						// Verify checks its full bounds after scrolling.
+						clip.IgnoreClip = []uitest.ClipTarget{{Role: ui.RoleText, Name: copyFor(c.Locale).preview}}
+					}
+					return clip
+				},
 				Prepare: func(t *testing.T, tt *ui.Tester, c uitest.MatrixCase) {
 					tt.SetTitleBar(ui.TitleBar{Height: 32, Left: 74, Bottom: 25})
 					if !opened {
@@ -148,10 +156,21 @@ func TestLibraryResponsiveMatrix(t *testing.T) {
 					}
 				},
 				Verify: func(t *testing.T, tt *ui.Tester, c uitest.MatrixCase) {
-					if !opened {
-						copy := copyFor(c.Locale)
-						if err := tt.Click(copy.save); err != nil || !tt.HasExactText(copy.saved) {
-							t.Fatalf("Save action: saved=%v error=%v", tt.HasExactText(copy.saved), err)
+					copy := copyFor(c.Locale)
+					if opened {
+						tt.Key(0, ui.KeyEscape)
+					} else if err := tt.Click(copy.save); err != nil || !tt.HasExactText(copy.saved) {
+						t.Fatalf("Save action: saved=%v error=%v", tt.HasExactText(copy.saved), err)
+					}
+					tt.Scroll(ui.Point{X: c.Size.Width / 2, Y: c.Size.Height / 2}, 0, c.Size.Height)
+					tt.Advance(time.Second)
+					preview := uitest.ClipTarget{Role: ui.RoleText, Name: copy.preview}
+					if node, ok := tt.AccessByRole(preview.Role, preview.Name); !ok || node.Offscreen || node.Bounds.W <= 0 || node.Bounds.H <= 0 {
+						t.Fatalf("preview %q is not visible after scrolling: %+v", preview.Name, node)
+					}
+					for _, finding := range uitest.CheckNoClip(tt, nil, uitest.ClipOptions{}) {
+						if finding.Target == preview {
+							t.Error(finding)
 						}
 					}
 				},
