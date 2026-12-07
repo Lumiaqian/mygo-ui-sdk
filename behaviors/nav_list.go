@@ -2,8 +2,7 @@ package behaviors
 
 import "github.com/egoist/mygo/ui"
 
-// NavListOptions configures a headless tab-list navigation control such as a
-// sidebar section switcher or top navigation bar.
+// NavListOptions configures a headless side or top navigation list.
 type NavListOptions struct {
 	Label       string
 	Orientation ui.Orientation
@@ -11,117 +10,75 @@ type NavListOptions struct {
 	Disabled    bool
 }
 
-// NavListParts holds the styled-by-caller RoleTabList container and per-item
-// RoleTab constructor. Style Root before calling Root.Children(...).
+// NavListParts holds the tab-list container and its selection.
 type NavListParts struct {
 	Root ui.Element
-	sel  *int
-	from int
-	off  bool
+	sel  *ui.Signal[int]
 }
 
-// NavList creates a headless RoleTabList container with RoleTab items and
-// arrow/Home/End keyboard switching (suppressed while c.FocusTakesText() is true).
-// Default orientation is ui.Vertical; horizontal lists honor ui.RightToLeft.
-func NavList(c *ui.Context, selected *int, count int, opts NavListOptions) NavListParts {
+// NavList exposes RoleTabList and RoleTab, with directional selection while
+// a tab has focus. A text editor inside a tab keeps its editing keys.
+func NavList(selected *ui.Signal[int], count int, opts NavListOptions) NavListParts {
+	c := ui.Current()
 	orient := opts.Orientation
 	if orient == 0 {
 		orient = ui.Vertical
 	}
-	var fallback int
 	if selected == nil {
-		selected = &fallback
+		selected = ui.NewSignal(0)
 	}
-	if count > 0 {
-		*selected = clampInt(*selected, 0, count-1)
-	}
-	from := *selected
-
-	var root ui.Element
-	if orient == ui.Horizontal {
-		root = ui.Row(c)
-	} else {
-		root = ui.Column(c)
-	}
-	root.Role(ui.RoleTabList).Orientation(orient)
-	if opts.Label != "" {
-		root.Label(opts.Label)
-	}
-	if opts.Disabled {
-		root.Disabled(true)
-	}
-
-	if !opts.Disabled && count > 0 && !c.FocusTakesText() {
-		stepBy := func(delta int) {
-			next := *selected + delta
+	root := orientedContainer(orient).Role(ui.RoleTabList).Orientation(orient).
+		Label(opts.Label).Disabled(opts.Disabled)
+	parts := NavListParts{Root: root, sel: selected}
+	if !opts.Disabled && count > 0 {
+		root.OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || c.FocusTakesText() {
+				return false
+			}
+			index := clampInt(selected.Peek(), 0, count-1)
+			delta := 1
+			backward, forward := ui.KeyUp, ui.KeyDown
+			if orient == ui.Horizontal {
+				backward, forward = ui.KeyLeft, ui.KeyRight
+				if c.Direction() == ui.RightToLeft {
+					delta = -1
+				}
+			}
+			switch ev.Key {
+			case backward:
+				index -= delta
+			case forward:
+				index += delta
+			case ui.KeyHome:
+				index = 0
+			case ui.KeyEnd:
+				index = count - 1
+			default:
+				return false
+			}
 			if opts.Wrap {
-				next = ((next % count) + count) % count
-			} else {
-				next = clampInt(next, 0, count-1)
+				index = (index + count) % count
 			}
-			*selected = next
-		}
-		if orient == ui.Horizontal {
-			dir := 1
-			if c.Direction() == ui.RightToLeft {
-				dir = -1
-			}
-			switch {
-			case root.Shortcut(0, ui.KeyRight):
-				stepBy(dir)
-			case root.Shortcut(0, ui.KeyLeft):
-				stepBy(-dir)
-			case root.Shortcut(0, ui.KeyHome):
-				*selected = 0
-			case root.Shortcut(0, ui.KeyEnd):
-				*selected = count - 1
-			}
-		} else {
-			switch {
-			case root.Shortcut(0, ui.KeyDown):
-				stepBy(1)
-			case root.Shortcut(0, ui.KeyUp):
-				stepBy(-1)
-			case root.Shortcut(0, ui.KeyHome):
-				*selected = 0
-			case root.Shortcut(0, ui.KeyEnd):
-				*selected = count - 1
-			}
-		}
+			parts.selectIndex(clampInt(index, 0, count-1))
+			return true
+		})
 	}
-
-	return NavListParts{
-		Root: root,
-		sel:  selected,
-		from: from,
-		off:  opts.Disabled,
-	}
+	return parts
 }
 
-// Item creates the index-th RoleTab button, marks AccessSelected when active,
-// and updates the bound selection when clicked.
-func (n NavListParts) Item(c *ui.Context, index int, label string) ui.Element {
-	active := n.sel != nil && *n.sel == index
-	el := ui.ButtonBase(c).
-		Role(ui.RoleTab).
-		Label(label).
-		AccessSelected(active).
-		Disabled(n.off)
-	if !n.off && el.Clicked() && n.sel != nil {
-		*n.sel = index
-	}
-	return el
+// Item makes a focusable tab and binds its selected state.
+func (n NavListParts) Item(index int, label string) ui.Element {
+	return ui.ButtonBase().Role(ui.RoleTab).Label(label).
+		AccessSelected(func() bool { return n.sel.Get() == index }).
+		OnClick(func() { n.selectIndex(index) })
 }
 
-// Selected returns the current selected index.
-func (n NavListParts) Selected() int {
-	if n.sel == nil {
-		return 0
-	}
-	return *n.sel
-}
+// Selected returns the reactive selection.
+func (n NavListParts) Selected() int { return n.sel.Get() }
 
-// Changed reports whether the selection changed during this frame via keyboard or click.
-func (n NavListParts) Changed() bool {
-	return n.sel != nil && *n.sel != n.from
+func (n NavListParts) selectIndex(index int) {
+	if n.sel.Peek() != index {
+		n.sel.Set(index)
+		n.Root.SetChanged()
+	}
 }

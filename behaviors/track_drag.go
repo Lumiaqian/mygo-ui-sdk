@@ -1,184 +1,164 @@
 package behaviors
 
 import (
-	"time"
+	"math"
 
 	"github.com/egoist/mygo/ui"
 )
 
-const (
-	defaultDragThreshold = float32(3)
-	defaultDragFrame     = 16 * time.Millisecond
-)
+const defaultDragThreshold = float32(3)
 
-// TrackDragOptions configures 1D pointer drag tracking with a movement threshold.
+// TrackDragOptions configures one-dimensional pointer tracking. Bounds, when
+// supplied, overrides Min and Max for a track whose size changes.
 type TrackDragOptions struct {
-	Min           float32
-	Max           float32
-	OriginOffset  float32
-	Threshold     float32
-	FrameInterval time.Duration
+	Min, Max     float32
+	OriginOffset float32
+	Threshold    float32
+	Bounds       func() (min, max float32)
 }
 
-// TrackDragResult reports the current 1D drag state for the frame.
+// TrackDragResult describes the current press or the release delivered to OnEnd.
 type TrackDragResult struct {
-	Active   bool
-	Pos      float32
-	Moved    float32
-	StartPos float32
-	Origin   float32
-	Released bool
-	WasDrag  bool
+	Active, WasDrag bool
+	Pos, StartPos   float32
+	Origin, Moved   float32
 }
 
-type trackDragState struct {
-	active   bool
-	pos      float32
-	moved    float32
-	startPos float32
-	origin   float32
+// TrackDrag follows a primary pointer press on el, using window coordinates
+// so the position stays continuous even if the pressed element moves. A
+// canceled pointer clears the gesture without calling onEnd.
+func TrackDrag(el ui.Element, rest func() float32, opts TrackDragOptions, onEnd func(TrackDragResult)) ui.Reader[TrackDragResult] {
+	drag := ui.NewSignal(TrackDragResult{})
+	el.OnPointer(trackPointer(drag, rest, opts, onEnd))
+	return drag
 }
 
-// TrackDrag manages a 1D pointer drag on el using ui.Local state:
-// it tracks pointer delta clamped to [opts.Min, opts.Max], distinguishes taps
-// from drags using opts.Threshold, and schedules frames while active so release
-// animations settle reliably.
-func TrackDrag(c *ui.Context, el ui.Element, key any, restPos float32, disabled bool, opts TrackDragOptions) TrackDragResult {
+func trackPointer(drag *ui.Signal[TrackDragResult], rest func() float32, opts TrackDragOptions, onEnd func(TrackDragResult)) func(ui.PointerEvent) {
 	threshold := opts.Threshold
 	if threshold <= 0 {
 		threshold = defaultDragThreshold
 	}
-	interval := opts.FrameInterval
-	if interval <= 0 {
-		interval = defaultDragFrame
+	bounds := opts.Bounds
+	if bounds == nil {
+		bounds = func() (float32, float32) { return opts.Min, opts.Max }
 	}
-
-	d := ui.Local(el, key, func() trackDragState { return trackDragState{} })
-	px, _, _ := el.PointerPosition()
-
-	if dx, _, pressed := el.Dragged(); pressed && !disabled {
-		if !d.active {
-			*d = trackDragState{
-				active:   true,
-				pos:      clampf(restPos, opts.Min, opts.Max),
-				startPos: restPos,
-				origin:   px - opts.OriginOffset,
+	var last float32
+	return func(ev ui.PointerEvent) {
+		if ev.Button != 0 {
+			return
+		}
+		d := drag.Peek()
+		switch ev.Kind {
+		case ui.PointerPress:
+			last = ev.Window.X
+			lo, hi := bounds()
+			pos := rest()
+			drag.Set(TrackDragResult{Active: true, Pos: clampf(pos, lo, hi), StartPos: pos, Origin: ev.X - opts.OriginOffset})
+		case ui.PointerMove:
+			if !d.Active {
+				return
 			}
-		}
-		d.pos = clampf(d.pos+dx, opts.Min, opts.Max)
-		d.moved += absf(dx)
-		c.After(interval)
-		return TrackDragResult{
-			Active:   true,
-			Pos:      d.pos,
-			Moved:    d.moved,
-			StartPos: d.startPos,
-			Origin:   d.origin,
+			lo, hi := bounds()
+			dx := ev.Window.X - last
+			d.Moved += absf(dx)
+			last = ev.Window.X
+			d.Pos = clampf(d.Pos+dx, lo, hi)
+			d.WasDrag = d.Moved > threshold
+			drag.Set(d)
+		case ui.PointerRelease:
+			if !d.Active {
+				return
+			}
+			// MyGo delivers the final movement as PointerMove. Snap from
+			// the last displayed position even if the release point is outside.
+			d.Active = false
+			if onEnd != nil {
+				onEnd(d)
+			}
+			drag.Set(d)
+		case ui.PointerCancel:
+			drag.Set(TrackDragResult{})
 		}
 	}
-
-	if d.active {
-		res := TrackDragResult{
-			Active:   false,
-			Pos:      d.pos,
-			Moved:    d.moved,
-			StartPos: d.startPos,
-			Origin:   d.origin,
-			Released: true,
-			WasDrag:  d.moved > threshold,
-		}
-		d.active = false
-		return res
-	}
-
-	return TrackDragResult{Pos: clampf(restPos, opts.Min, opts.Max)}
 }
 
-// SwitchTrackOptions configures a draggable headless switch built on ui.SwitchBase.
+// SwitchTrackOptions configures a draggable headless switch.
 type SwitchTrackOptions struct {
 	Label         string
-	Min           float32
-	Max           float32
+	Min, Max      float32
 	Disabled      bool
 	DragThreshold float32
-	FrameInterval time.Duration
+	// DragOrigin optionally gives the current displayed knob position.
+	DragOrigin func() float32
 }
 
-// SwitchTrackResult holds the underlying ui.SwitchBase element and knob drag state.
+// SwitchTrackResult holds the switch and the position followed by its knob.
 type SwitchTrackResult struct {
-	Switch   ui.Element
-	Changed  bool
-	Active   bool
-	Target   float32
-	Progress float32
+	Switch ui.Element
+	Drag   ui.Reader[TrackDragResult]
+	Target func() float32
 }
 
-type switchDragStart struct {
-	on bool
-}
-
-// SwitchTrack wraps ui.SwitchBase with 1D knob dragging and snap-to-side on release.
-// Keyboard toggle (Space/Enter) and RoleSwitch semantics come from ui.SwitchBase.
-func SwitchTrack(c *ui.Context, on *bool, opts SwitchTrackOptions) SwitchTrackResult {
-	side := func(v bool) float32 {
-		if v {
+// SwitchTrack preserves SwitchBase focus and switch semantics, with click,
+// keyboard and drag-to-side activation.
+func SwitchTrack(on *ui.Signal[bool], opts SwitchTrackOptions) SwitchTrackResult {
+	if on == nil {
+		on = ui.NewSignal(false)
+	}
+	sw := ui.SwitchBase(on).Label(opts.Label).Disabled(opts.Disabled)
+	side := func() float32 {
+		if on.Get() {
 			return opts.Max
 		}
 		return opts.Min
 	}
-
-	sw := ui.SwitchBase(c, on).Label(opts.Label).Disabled(opts.Disabled)
-	changed := sw.Changed()
-	start := ui.Local(sw, "behaviors-switch-start", func() switchDragStart { return switchDragStart{} })
-
-	rest := side(*on)
-	drag := TrackDrag(c, sw, "behaviors-switch-drag", rest, opts.Disabled, TrackDragOptions{
-		Min:           opts.Min,
-		Max:           opts.Max,
-		Threshold:     opts.DragThreshold,
-		FrameInterval: opts.FrameInterval,
+	set := func(next bool) {
+		if on.Peek() != next {
+			on.Set(next)
+			sw.SetChanged()
+		}
+	}
+	origin := opts.DragOrigin
+	if origin == nil {
+		origin = func() float32 { return ui.Untrack(side) }
+	}
+	var activation pointerActivation
+	drag := TrackDrag(sw, origin, TrackDragOptions{
+		Min: opts.Min, Max: opts.Max, Threshold: opts.DragThreshold,
+	}, func(d TrackDragResult) {
+		if d.WasDrag {
+			activation.suppress()
+			set(d.Pos > (opts.Min+opts.Max)*0.5)
+		}
 	})
-
-	if drag.Active && drag.Moved == 0 {
-		start.on = *on
-	}
-
-	target := rest
-	if drag.Active {
-		target = drag.Pos
-	} else if drag.Released && drag.WasDrag {
-		mid := (opts.Min + opts.Max) * 0.5
-		*on = drag.Pos > mid
-		changed = *on != start.on
-		target = side(*on)
-	}
-
-	var progress float32
-	if span := opts.Max - opts.Min; span > 0 {
-		progress = clampf((target-opts.Min)/span, 0, 1)
-	}
-	return SwitchTrackResult{
-		Switch:   sw,
-		Changed:  changed,
-		Active:   drag.Active,
-		Target:   target,
-		Progress: progress,
-	}
+	sw.OnClick(func() {
+		if activation.take() {
+			set(!on.Peek())
+		}
+	})
+	return SwitchTrackResult{Switch: sw, Drag: drag, Target: func() float32 {
+		if d := drag.Get(); d.Active && d.WasDrag {
+			return d.Pos
+		}
+		return side()
+	}}
 }
 
-func clampf(v, lo, hi float32) float32 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
+// MyGo can emit OnClick immediately after OnPointer delivers a drag release
+// inside the starting element. Suppress just that dispatch, including an
+// outside release that emits no click.
+type pointerActivation struct{ skip bool }
+
+func (a *pointerActivation) suppress() {
+	a.skip = true
+	ui.Current().After(0, func() { a.skip = false })
 }
 
-func absf(v float32) float32 {
-	if v < 0 {
-		return -v
-	}
-	return v
+func (a *pointerActivation) take() bool {
+	ok := !a.skip
+	a.skip = false
+	return ok
 }
+
+func clampf(v, lo, hi float32) float32 { return min(max(v, lo), hi) }
+func absf(v float32) float32           { return float32(math.Abs(float64(v))) }

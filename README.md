@@ -2,155 +2,117 @@
 
 # mygo-ui-sdk
 
-**专为 `egoist/mygo` Native GPU UI 打造的 Go 可组合交互行为库、无障碍/Agent 可达性测试套件与 Agent Skill**
+**面向 MyGo 原生界面的 Tahoe 控件、可组合交互和无障碍测试**
 
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?style=flat-square)](#-快速开始)
-[![MyGo](https://img.shields.io/badge/MyGo-v0.11.1-0A84FF?style=flat-square)](#-项目架构)
+[![MyGo](https://img.shields.io/badge/MyGo-v1.0.0--beta.2-0A84FF?style=flat-square)](#-快速开始)
 [![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/Lumiaqian/mygo-ui-sdk/ci.yml?branch=main&style=flat-square&label=CI)](.github/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Lumiaqian/mygo-ui-sdk?style=flat-square&label=Release)](https://github.com/Lumiaqian/mygo-ui-sdk/releases)
 
-Go 即时模式行为原语 · 零额外运行时依赖 · 公开 API 零侵入 · `ui.Tester` Agent 体检 · 随仓库分发 Skill
+Retained + Signals · Tahoe 内容窗与玻璃控件 · 键盘与 VoiceOver · 响应式裁切测试
 
-[核心功能](#-核心功能一览) · [API 速查](#-api-速查) · [快速开始](#-快速开始) · [项目架构](#-项目架构) · [本地开发与 CI](#-本地开发与持续集成)
+[核心功能](#-核心功能) · [API 速查](#-api-速查) · [快速开始](#-快速开始) · [项目结构](#-项目结构) · [本地验证](#-本地验证)
 
 </div>
 
 ---
 
-`mygo-ui-sdk` 借鉴 `vercel-labs/ui` 的行为分层与 Agent-ready 校验理念，面向 `github.com/egoist/mygo/ui` 的即时模式（immediate-mode）原生界面设计。项目不替代 `mygo/ui` 的渲染与内置 `*Base` 控件，也不依赖任何 `mygo/internal/*` 内部包，而是补齐自定义视觉控件（如 Liquid Glass、浮动标注工具栏）的交互行为封装、无障碍与键盘自动化检验，以及面向 AI 编程代理的 `mygo-ui` Skill。
+`mygo-ui-sdk` 基于固定版本 `github.com/egoist/mygo v1.0.0-beta.2` 的公开 UI API。视图挂载时构建元素，信号与 `style` 绑定更新其状态。SDK 提供 macOS Tahoe 风格控件、自定义控件的交互和无窗口验收工具。
 
-## ✨ 核心功能一览
+## ✨ 核心功能
 
-### 1. 可组合交互行为原语（`behaviors`）
-- **一维拖拽与吸附（`TrackDrag` / `SwitchTrack`）**：基于 `ui.Local` 封装拖拽阈值判定、指针跟随、边界钳制与松手帧调度（`c.After`），搭配 `ui.SwitchBase` 保留原生开关语义与键盘操作。
-- **分段控制行为（`SegmentedTrack` / `SegmentedGroup`）**：`SegmentedTrack` 面向连续滑块/液态玻璃透镜式分段控件，内置拖拽吸附、点击选段、`Left`/`Right`（自动适配 RTL）、`Home`/`End` 与 `Label`/`Value` 语义；`SegmentedGroup` 封装 `ui.SegmentedBase`，提供预命名离散分段。
-- **无样式浮动工具栏（`Toolbar` / `ToolbarParts`）**：基于 `RoleToolbar` + `FocusGroup` 提供单次 Tab 进入与方向键漫游，遵循 MyGo `*Parts` 惯例先样式化 `tb.Root` 再构建子项，内置 `Button`、`Toggle`（`RoleToggleButton` + `Checked`）与 `RadioItem`（`RoleRadio` + `Checked`，适合色块/线宽选择器）。
-- **侧栏/顶部导航列表（`NavList` / `NavListParts`）**：基于 `RoleTabList` + `RoleTab` 封装垂直/水平（含 RTL 镜像）方向键与 `Home`/`End` 切换，在文本输入聚焦时自动让出方向键，支持不回绕夹紧或循环切换，适合自定义 Liquid Glass 侧栏导航。
-- **自定义单选组（`RadioGroup` / `RadioGroupParts`）**：基于 `RoleRadioGroup` + `FocusGroup` + `RoleRadio` 封装色块、主题圆点与模板卡片等任意自定义单选组，保留完整键盘漫游与选中项优先聚焦。
-- **视口安全定位与轻关闭（`PlaceFloating` / `ShouldDismiss`）**：支持首选方向溢出翻转、锚点内回退、边缘钳制与 RTL 对齐镜像，以及统一的 `Escape` / 外部点击关闭判定。
+### Tahoe 控件
 
-### 2. 无障碍与 Agent 可达性测试（`uitest`）
-- **一键体检（`Audit` / `AssertAgentReady`）**：扫描 `ui.Tester.AccessAll()`，自动检出未命名交互/可聚焦控件（`FindingUnnamedControl`）、重名交互控件冲突（`FindingDuplicateName`）、缺失必选控件（`FindingMissingRequired`）、非交互容器伪装点击（`FindingNonInteractiveRole`，配合 `RequiredInteractive`）以及不可键盘聚焦的交互控件（`FindingNotFocusable`）。
-- **主题、方向与键盘契约（`AssertThemeParity` / `AssertDirectionParity` / `AssertKeyboardTabOrder` / `AssertRovingFocus`）**：在无窗口 `go test` 中覆盖浅深色、LTR/RTL、Tab 顺序与 `FocusGroup` 方向键漫游。
-- **结构化快照（`Snapshot` / `FindByRole`）**：导出紧凑的无障碍节点列表用于断言或排障。
+- `WithTheme` 为子树和弹层提供固定配置。用 `WithThemeFunc(cfg.Get, build)` 绑定 `*ui.Signal[tahoe.Config]`，即可在保留现有控件的情况下切换外观、强调色和玻璃模式。
+- `PanelHeader` 按窗口几何中心布置标题，为原生窗口按钮和右侧内容预留空间。标题放不下时采用起始对齐并单行省略。使用 `PanelHeaderWith` 和 `HeaderLeading` 可显式选择起始对齐。
+- `SegmentedControl` 用稳定 `Key` 标识控件，用本地化 `Label` 命名单选组。通过 `FillWidth` 和 `MaxWidth` 约束分段，依次减少水平内距、按文字宽度分配各段、为剩余过长文字加省略号。透镜跟随段位实际尺寸。
+- `Select` 沿用 MyGo `SelectBase` 的鼠标、键盘与无障碍行为。弹层与触发器间隔 6 点，高亮行为无外框背景，当前选项保留勾号。
+- `SettingsSection`、`FormRow` 和 `ScrollBody` 提供行分隔、统一对齐、窄窗堆叠、外侧滚动条和底部安全留白。
+- `Switch` 与分段在按住、拖动、松手回弹时保持连续，并响应减少动态效果。静止开关旋钮为纯白，深色分段保持可辨识的选中透镜。`GlassGroup` 的独立玻璃面板保持间隙。`TextInput` 保留深色边界。`StatusBadge` 和主按钮在高对比模式下增加描边。
 
-### 3. 面向 AI Agent 的 `mygo-ui` Skill（`skills/mygo-ui`）
-- **渐进式索引与规则**：通过 `skills.sh.json`、`skills/mygo-ui/SKILL.md` 与 `llms.txt` 分页索引，固化 `*Base` 选型、`Context.Key`/`ui.Local` 生命周期、`Label`/`Value` 规范与 `uitest` 必测闭环。
+### 交互与验收
 
----
+- `behaviors` 提供一维拖拽、单焦点分段、单选组、工具栏、标签导航、浮动定位和轻量关闭。
+- `uitest` 检查可访问名称、角色、重复标签、焦点、键盘漫游、角色在亮暗和左右方向中的一致性，以及视口裁切和文字省略。
 
 ## 📖 API 速查
 
-<details open>
-<summary><strong>点击展开 / 收起全部对照</strong></summary>
-
-### `behaviors` 行为原语
-| 函数 / 方法 | 用途 |
-|---|---|
-| `behaviors.TrackDrag(c, el, key, restPos, disabled, opts)` | 一维指针拖拽状态机（阈值、钳制、帧调度） |
-| `behaviors.SwitchTrack(c, &on, opts)` | 封装 `ui.SwitchBase` 的可拖拽开关 |
-| `behaviors.SegmentedTrack(c, &selected, opts)` | 连续拖拽透镜式分段控件（含方向键 / RTL / Home / End） |
-| `behaviors.SegmentedGroup(c, &selected, opts)` | 封装 `ui.SegmentedBase` 的离散自定义分段控件 |
-| `behaviors.Toolbar(c, opts)` | 无样式 `RoleToolbar` + `FocusGroup` 漫游焦点容器（返回 `ToolbarParts`） |
-| `tb.Button` / `tb.Toggle` / `tb.RadioItem` | 工具栏内的可聚焦按钮、开关按钮与单选项 |
-| `behaviors.NavList(c, &selected, count, opts)` | 无样式 `RoleTabList` + `RoleTab` 侧栏/标签导航（支持方向键 / RTL / Home / End / 输入态避让） |
-| `behaviors.RadioGroup(c, opts)` / `rg.Item(...)` | 无样式 `RoleRadioGroup` + `FocusGroup` + `RoleRadio` 自定义单选组（色块/卡片） |
-| `behaviors.PlaceFloating(viewport, anchor, size, opts)` | 浮动面板定位、溢出翻转、内回退与 RTL 镜像 |
-| `behaviors.ShouldDismiss(c, surface, opts)` | `Escape` 与 `PressedOutside` 轻关闭判定 |
-
-### `uitest` 验收工具
-| 函数 | 用途 |
-|---|---|
-| `uitest.Audit(tester, opts)` | 返回无障碍与 Agent 可达性问题列表 `[]Finding` |
-| `uitest.AssertAgentReady(t, tester, opts)` | 发现任何问题即报错并输出结构化摘要 |
-| `uitest.CheckFirstScreen(viewport, full, area, role, names...)` | 对比同宽双渲染，检查指定控件可聚焦且完整落在首屏内 |
-| `uitest.SaveThemeSnapshots(tester, dir, stem, initialDark)` | 将亮暗两张 PNG 写入指定目录，完成后恢复传入的初始主题；空目录参数跳过出图 |
-| `uitest.AssertThemeParity(t, tester, opts)` | 浅色 / 深色主题双跑体检 |
-| `uitest.AssertDirectionParity(t, tester, opts)` | LTR / RTL 双跑体检并校验交互标签集合一致 |
-| `uitest.AssertKeyboardTabOrder(t, tester, names)` | 校验顺序 `Tab` 焦点落点 |
-| `uitest.AssertRovingFocus(t, tester, orient, names)` | 校验 `FocusGroup` 方向键、循环与 `Home`/`End` |
-| `uitest.Snapshot(tester)` / `uitest.FindByRole(tester, role)` | 读取当前帧无障碍树快照或按角色过滤节点 |
-
-</details>
-
----
+| 用途 | 入口 |
+| --- | --- |
+| 连续手势 | `behaviors.TrackDrag`、`SwitchTrack`、`SegmentedTrack` |
+| 选择与导航 | `behaviors.SegmentedGroup`、`RadioGroup`、`NavList`、`Toolbar` |
+| 视口与关闭 | `behaviors.PlaceFloating`、`OnDismiss` |
+| 样式与作用域 | `tahoe.WithTheme`、`WithThemeFunc`、`ContentPanel`、`Card`、`GlassPanel`、`FloatingCapsule`、`GlassGroup`、`MediaGlass`、`MediaPill`、`Icon` |
+| 标题、表单与滚动 | `tahoe.PanelHeader`、`PanelHeaderWith`、`SettingsSection`、`FormRow`、`ScrollBody` |
+| 信号绑定的选择与编辑 | `tahoe.SegmentedControl`、`Select`、`Switch`、`TextInput` |
+| 反馈与操作 | `tahoe.StatusBadge`、`Primary.Button`、`IconToolControl` |
+| 无障碍与焦点 | `uitest.Audit`、`AssertAgentReady`、`AssertThemeParity`、`AssertDirectionParity`、`AssertKeyboardTabOrder`、`AssertRovingFocus` |
+| 布局与截图 | `uitest.CheckFirstScreen`、`CheckNoClip`、`AssertNoClip`、`AssertResponsiveMatrix`、`SaveThemeSnapshots` |
 
 ## 🚀 快速开始
 
-1. 在你的 MyGo 项目中安装依赖：
-   ```sh
-   go get github.com/Lumiaqian/mygo-ui-sdk@v0.1.1
-   ```
-2. 在自定义控件中组合行为，并在 `go test` 里执行 Agent 可达性检查（完整示例见 [`examples/demo/main_test.go`](examples/demo/main_test.go)）：
-   ```go
-   tb := behaviors.Toolbar(c.Key("tools"), behaviors.ToolbarOptions{Label: "Tools"})
-   tb.Root.Gap(4).Children(func() {
-       if tb.Toggle(c.Key("rect"), "Rect", active == "Rect", behaviors.ToolbarItemOptions{}).Size(32, 28).Clicked() {
-           active = "Rect"
-       }
-   })
-   ```
-   ```go
-   tester := ui.NewTester(view, 640, 480)
-   uitest.AssertAgentReady(t, tester, uitest.AuditOptions{
-       RequiredLabels:   []string{"Tools", "Rect"},
-       RequireFocusable: true,
-   })
-   ```
-3. 将 [`skills/mygo-ui`](skills/mygo-ui) 提供给编程 Agent：
-   ```sh
-   npx skills add Lumiaqian/mygo-ui-sdk --skill mygo-ui
-   ```
+在当前源码目录启动示例。MyGo 的 1.0 API 与 SDK 旧版发布标签的 API 不兼容。
 
----
-
-## 🏗 项目架构
-
-核心模块职责与目录结构如下：
-
-| 模块 / 文件 | 职责 |
-|---|---|
-| [`behaviors`](behaviors) | 面向 `mygo/ui` 即时模式的可组合交互行为原语与单元测试 |
-| [`uitest`](uitest) | 基于公开 `ui.Tester` 的无障碍、键盘、方向、主题与 Agent 可达性断言 |
-| [`skills/mygo-ui`](skills/mygo-ui) | 面向 AI Agent 编写 MyGo Native UI 的 `SKILL.md`、`llms.txt` 与参考文档 |
-| [`skills.sh.json`](skills.sh.json) | 声明 Skill 发现路径（`./skills`） |
-| [`examples/demo`](examples/demo) | 组合 `behaviors` 与 `uitest` 的最小可测试示例 |
-
----
-
-## 🛠 本地开发与持续集成
-
-### 本地常用命令
 ```sh
-# 1. 整理依赖
-go mod tidy
-
-# 2. 运行全部包与示例测试（含竞态检测）
-go test -race -count=1 ./...
-
-# 3. 静态检查
-go vet ./...
+go run ./examples/tahoe -locale zh-Hans -appearance light
 ```
 
-### GitHub Actions 流水线
-- **持续集成（`.github/workflows/ci.yml`）**：在推送到 `main` 或发起针对 `main` 的 Pull Request 时，于 `ubuntu-latest` 与 `macos-latest` 矩阵运行 `go vet ./...` 与 `go test -race -count=1 ./...`。
+将模型状态作为信号传给控件。局部样式使用 `Style`，用户操作通过事件回调处理。实际窗口应将 `PanelHeader` 放在 `ContentPanel` 的第一个子节点。
 
-## Tahoe 视觉组件
+```go
+import (
+    "github.com/Lumiaqian/mygo-ui-sdk/tahoe"
+    "github.com/egoist/mygo/ui"
+)
 
-导入 `github.com/Lumiaqian/mygo-ui-sdk/tahoe`。在窗口视图入口使用 `WithTheme(c, cfg, fn)`，在回调里组合控件。零值配置跟随上下文外观和强调色，使用标准玻璃。每个窗口独立持有作用域。图标默认优先使用原生 SF Symbols；跨平台快照需要固定图形时，传入 `Config{SVGOnly: true}` 和对应的 SVG。
+func preferences() {
+    sort := ui.NewSignal(0)
+    tahoe.WithTheme(tahoe.Config{}, func() {
+        tahoe.ContentPanel(nil).Children(func() {
+            tahoe.PanelHeader(nil, "偏好设置", nil)
+            tahoe.ScrollBody(func() {
+                tahoe.SettingsSection("常规", func() {
+                    tahoe.FormRow(tahoe.FormRowOptions{
+                        Label: "排序方式",
+                        Control: func() {
+                            tahoe.Select(sort, tahoe.SelectOptions{
+                                Key: "sort-order", Label: "排序方式",
+                                Options: []string{"标题", "最近打开"},
+                            })
+                        },
+                    })
+                })
+            })
+        })
+    })
+}
+```
 
-| 用途 | API |
+迁移旧用法时，将即时模式函数改成 `func()`。用 `ui.Current()` 获取窗口服务，用 `ui.NewSignal` 保存状态，用 `OnClick` 和 `OnChange` 响应输入。依赖状态变化的条件分支或列表通过 `ui.Show`、`ui.For` 或 `ui.Dynamic` 更新。更多示例见 [固定版本迁移指南](https://github.com/egoist/mygo/blob/v1.0.0-beta.2/docs/ui/migration.md) 和 [State and Keys](skills/mygo-ui/references/state-and-keys.md)。
+
+将当前仓库随附的指引交给编程 Agent。要安装 GitHub 上的版本，可使用 `npx skills add Lumiaqian/mygo-ui-sdk --skill mygo-ui`。
+
+## 🏗 项目结构
+
+| 目录 | 职责 |
 | --- | --- |
-| 外观与颜色 | `WithTheme`、`CurrentConfig`、`CurrentPalette`、`PaletteOf`、`AccentOptions` |
-| 常规窗口 | `ContentPanel`、`PanelHeader`、`Card`、`Hairline`、`HandleWindowShortcuts` |
-| 悬浮工具栏 | `GlassPanel`、`FloatingCapsule`、`GlassGroup`、`ToolbarDivider` |
-| 输入与选择 | `TextInput`、`Switch`、`Segmented`、`CompactSegmented` |
-| 操作与反馈 | `Primary.Button`、`Secondary.Button`、`Compact.Button`、`PillButtonLabeled`、`IconToolControl`、`StatusBadge` |
-| 图标、动效与几何 | `Icon`、`PanelEnter`、`WindowRadius`、`ConcentricRadius` |
+| [`tahoe`](tahoe) | 内容窗、玻璃和设置控件 |
+| [`behaviors`](behaviors) | 保留键盘、指针和无障碍语义的无样式部件 |
+| [`uitest`](uitest) | 基于 MyGo `ui.Tester` 的无障碍和布局断言 |
+| [`examples/tahoe`](examples/tahoe) | 可运行设置窗口和多态矩阵 |
+| [`examples/demo`](examples/demo) | 无样式行为组合用例 |
+| [`skills/mygo-ui`](skills/mygo-ui) | Agent 指引与防裁切清单 |
+| [`llms.txt`](llms.txt) | 仓库级能力索引 |
 
-运行示例使用 `go run ./examples/tahoe`。导出浅色、深色及降低透明度走查图使用 `TAHOE_SNAPSHOTS="$PWD/snapshots" go test -count=1 ./examples/tahoe`。[示例与走查图](examples/tahoe)
+## 🛠 本地验证
 
-Tahoe switches and segmented controls follow pointer drags. Segments measure the widest label at the active text scale, including space for lens magnification. Reduced motion selects immediately. Reduced transparency uses solid controls, and increased contrast outlines the track and lens.
+```sh
+go test -race ./...
+CGO_ENABLED=0 go test ./...
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.2 vet .
+TAHOE_SNAPSHOTS="$PWD/snapshots" go test -count=1 ./examples/tahoe
+```
 
-Use `tahoe.MediaGlass(c, element)` for a caption container on a photo or video, or `tahoe.MediaPill(c, "HD")` for a white caption on clear, dark-tinted glass. [Example renders](examples/tahoe/snapshots) show the offscreen appearance across accessibility preferences.
+在英文、150% `TextScale` 和应用最小窗体下执行 `AssertNoClip`，同时复核实际截图。`AccessInfo.Bounds` 描述节点的可见交集，部分裁切的节点仍可为 `Offscreen=false`。用扩宽扩高的参考和 `Element.Truncated()` 一起核对，逐个声明允许的省略和滚动裁切。真实窗口需要另外验证原生标题栏、鼠标、焦点和玻璃效果。[测试指引](skills/mygo-ui/references/testing-and-a11y.md)
+
+[CI](.github/workflows/ci.yml) 在 Linux 和 macOS 运行 `go vet`、无 CGO 测试和竞态测试。

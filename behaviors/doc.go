@@ -1,5 +1,3 @@
-// Package behaviors provides composable, immediate-mode UI interaction
-// behaviors for github.com/egoist/mygo/ui. Each behavior handles pointer,
-// keyboard, focus, and accessibility semantics while leaving visual styling
-// completely to the caller.
+// Package behaviors provides retained pointer, keyboard, focus and
+// accessibility primitives built on MyGo's public UI API.
 package behaviors

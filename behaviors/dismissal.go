@@ -2,7 +2,7 @@ package behaviors
 
 import "github.com/egoist/mygo/ui"
 
-// DismissReason identifies what triggered dismissal of an overlay or popover.
+// DismissReason identifies what triggered dismissal of a surface.
 type DismissReason uint8
 
 const (
@@ -13,24 +13,26 @@ const (
 
 // DismissOptions configures light-dismiss behavior for custom overlays.
 type DismissOptions struct {
-	// DisableEscape ignores Escape when true.
-	DisableEscape bool
-	// DisableOutsidePress ignores pointer presses outside surface when true.
-	DisableOutsidePress bool
-	// IgnoreEscapeWhileTyping skips Escape when a text input holds focus.
+	DisableEscape           bool
+	DisableOutsidePress     bool
 	IgnoreEscapeWhileTyping bool
 }
 
-// ShouldDismiss reports whether an open floating surface should close on this
-// frame due to Escape or an outside pointer press.
-func ShouldDismiss(c *ui.Context, surface ui.Element, opts DismissOptions) (bool, DismissReason) {
-	if !opts.DisableEscape && (!opts.IgnoreEscapeWhileTyping || !c.FocusTakesText()) {
-		if c.Shortcut(0, ui.KeyEscape) {
-			return true, DismissEscape
-		}
+// OnDismiss registers light-dismiss handlers for the lifetime of the
+// mounted surface. Mount the surface only while it is open.
+func OnDismiss(surface ui.Element, opts DismissOptions, close func(DismissReason)) {
+	if close == nil {
+		return
 	}
-	if !opts.DisableOutsidePress && surface.PressedOutside() {
-		return true, DismissOutsidePress
+	if !opts.DisableEscape {
+		c := ui.Current()
+		ui.Shortcut(0, ui.KeyEscape, func() {
+			if surface.Valid() && (!opts.IgnoreEscapeWhileTyping || !c.FocusTakesText()) {
+				close(DismissEscape)
+			}
+		})
 	}
-	return false, DismissNone
+	if !opts.DisableOutsidePress {
+		surface.OnPressOutside(func() { close(DismissOutsidePress) })
+	}
 }

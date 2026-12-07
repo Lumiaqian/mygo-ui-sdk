@@ -35,6 +35,10 @@ func writeThemePNG(t *ui.Tester, path string, dark bool) error {
 	t.SetDark(dark)
 	t.Advance(time.Second)
 	t.Frame()
+	return writeSnapshotPNG(t, path)
+}
+
+func writeSnapshotPNG(t *ui.Tester, path string) error {
 	file, err := os.Create(path)
 	if err != nil {
 		return err

@@ -32,3 +32,7 @@ Do **not** call `mygo.App.SetMenu(mygo.NewMenu(...))` before `App.Run()` when us
 - Before `App.Run()` calls `startLocale()`, MyGo's internal `shown` locale is still `nil`, so role submenus expand in English.
 - During startup, `relabelMenus()` rewrites items that have a non-empty `Role`, but role-less submenus (such as the `Edit -> Speech` submenu generated inside `RoleEditMenu`) keep their initial English label (`"Speech"`).
 - Calling `mygo.App.SetMenu(...)` at the top of `mygo.App.WhenReady(...)` runs right after `startLocale()`, so every role item and generated submenu receives the resolved locale (`"语音"`, `"检查更新…"`, etc.) on first build.
+
+## 3. Keep labels local within the retained view
+
+Use a stable model key for control identity and a localized `Label` for its accessible name. Supply localized choice text for each segment and menu option. Bind changing composed strings to a function. Verify text shaping, pointer targeting and keyboard focus after the locale changes. Use `ui.Tester.SetLocale` with the appropriate app catalog or pass the localized fixture explicitly.

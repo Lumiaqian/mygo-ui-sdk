@@ -1,3 +1,3 @@
-// Package uitest provides accessibility, keyboard-navigation, direction, theme,
-// and agent-readiness conformance helpers built on top of MyGo's public ui.Tester.
+// Package uitest provides accessibility, keyboard and responsive layout
+// checks built on MyGo's public Tester.
 package uitest

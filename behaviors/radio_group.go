@@ -27,17 +27,12 @@ type RadioGroupParts struct {
 // RadioGroup creates a headless RoleRadioGroup container with FocusGroup roving
 // focus (single Tab stop landing on the checked item, arrow keys and Home/End
 // between choices). Default orientation is ui.Horizontal.
-func RadioGroup(c *ui.Context, opts RadioGroupOptions) RadioGroupParts {
+func RadioGroup(opts RadioGroupOptions) RadioGroupParts {
 	orient := opts.Orientation
 	if orient == 0 {
 		orient = ui.Horizontal
 	}
-	var root ui.Element
-	if orient == ui.Vertical {
-		root = ui.Column(c)
-	} else {
-		root = ui.Row(c)
-	}
+	root := orientedContainer(orient)
 	root.Role(ui.RoleRadioGroup).Orientation(orient).FocusGroup(orient)
 	if opts.Label != "" {
 		root.Label(opts.Label)
@@ -52,8 +47,8 @@ func RadioGroup(c *ui.Context, opts RadioGroupOptions) RadioGroupParts {
 }
 
 // Item creates a headless focusable RoleRadio option with Checked state.
-func (g RadioGroupParts) Item(c *ui.Context, label string, active bool, opts RadioItemOptions) ui.Element {
-	el := ui.ButtonBase(c).
+func (g RadioGroupParts) Item[V ui.BoolValue](label string, active V, opts RadioItemOptions) ui.Element {
+	el := ui.ButtonBase().
 		Role(ui.RoleRadio).
 		Label(label).
 		Checked(active).
