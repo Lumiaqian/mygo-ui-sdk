@@ -4,8 +4,8 @@
 
 **面向 MyGo 原生界面的 Tahoe 控件、可组合交互和无障碍测试**
 
-[![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?style=flat-square)](#-快速开始)
-[![MyGo](https://img.shields.io/badge/MyGo-v1.0.0--beta.2-0A84FF?style=flat-square)](#-快速开始)
+[![Go](https://img.shields.io/badge/Go-1.27.5-00ADD8?style=flat-square)](#-快速开始)
+[![MyGo](https://img.shields.io/badge/MyGo-v1.0.0--beta.11-0A84FF?style=flat-square)](#-快速开始)
 [![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/Lumiaqian/mygo-ui-sdk/ci.yml?branch=main&style=flat-square&label=CI)](.github/workflows/ci.yml)
 
@@ -17,7 +17,7 @@ Retained + Signals · Tahoe 内容窗与玻璃控件 · 键盘与 VoiceOver · �
 
 ---
 
-`mygo-ui-sdk` 基于固定版本 `github.com/egoist/mygo v1.0.0-beta.2` 的公开 UI API。视图挂载时构建元素，信号与 `style` 绑定更新其状态。SDK 提供 macOS Tahoe 风格控件、自定义控件的交互和无窗口验收工具。
+`mygo-ui-sdk` 基于固定版本 `github.com/egoist/mygo v1.0.0-beta.11` 的公开 UI API。升级时请显式指定 MyGo 预发布版本，避免 `@latest` 选中旧的稳定版。视图挂载时构建元素，信号与 `style` 绑定更新其状态。SDK 提供 macOS Tahoe 风格控件、自定义控件的交互和无窗口验收工具。
 
 ## ✨ 核心功能
 
@@ -88,7 +88,7 @@ func preferences() {
 }
 ```
 
-迁移旧用法时，将即时模式函数改成 `func()`。用 `ui.Current()` 获取窗口服务，用 `ui.NewSignal` 保存状态，用 `OnClick` 和 `OnChange` 响应输入。依赖状态变化的条件分支或列表通过 `ui.Show`、`ui.For` 或 `ui.Dynamic` 更新。更多示例见 [固定版本迁移指南](https://github.com/egoist/mygo/blob/v1.0.0-beta.2/docs/ui/migration.md) 和 [State and Keys](skills/mygo-ui/references/state-and-keys.md)。
+迁移旧用法时，将即时模式函数改成 `func()`。用 `ui.Current()` 获取窗口服务，用 `ui.NewSignal` 保存状态，用 `OnClick` 和 `OnChange` 响应输入。依赖状态变化的条件分支或列表通过 `ui.Show`、`ui.For` 或 `ui.Dynamic` 更新。更多示例见 [固定版本迁移指南](https://github.com/egoist/mygo/blob/v1.0.0-beta.11/docs/ui/migration.md) 和 [State and Keys](skills/mygo-ui/references/state-and-keys.md)。
 
 将当前仓库随附的指引交给编程 Agent。要安装 GitHub 上的版本，可使用 `npx skills add Lumiaqian/mygo-ui-sdk --skill mygo-ui`。
 
@@ -109,10 +109,10 @@ func preferences() {
 ```sh
 go test -race ./...
 CGO_ENABLED=0 go test ./...
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.2 vet .
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.11 vet .
 TAHOE_SNAPSHOTS="$PWD/snapshots" go test -count=1 ./examples/tahoe
 ```
 
 在英文、150% `TextScale` 和应用最小窗体下执行 `AssertNoClip`，同时复核实际截图。`AccessInfo.Bounds` 描述节点的可见交集，部分裁切的节点仍可为 `Offscreen=false`。用扩宽扩高的参考和 `Element.Truncated()` 一起核对，逐个声明允许的省略和滚动裁切。真实窗口需要另外验证原生标题栏、鼠标、焦点和玻璃效果。[测试指引](skills/mygo-ui/references/testing-and-a11y.md)
 
-[CI](.github/workflows/ci.yml) 在 Linux 和 macOS 运行 `go vet`、无 CGO 测试和竞态测试。
+[CI](.github/workflows/ci.yml) 在 Linux 和 macOS 运行固定版本的 `mygo vet`（包含 `go vet ./...`）、无 CGO 测试和竞态测试。

@@ -279,6 +279,44 @@ func TestSegmentClickKeepsLensPositionUntilRelease(t *testing.T) {
 	}
 }
 
+func TestSegmentFastDragSpringsFromReleasePoint(t *testing.T) {
+	selected := ui.NewSignal(2)
+	tt := ui.NewTesterWith(func() {
+		SegmentedControl(selected, SegmentedOptions{
+			Key: "filter", Label: "Filter", Labels: []string{"First", "Middle", "Last"}, FillWidth: true,
+		})
+	}, 320, 80, ui.TesterOptions{Dark: true})
+	tt.Advance(time.Second)
+	first, firstFound := tt.Find("First")
+	last, lastFound := tt.Find("Last")
+	if !firstFound || !lastFound {
+		t.Fatal("missing filter segments")
+	}
+	// The lens covers this point only while offset from the first segment.
+	covered := func() bool {
+		frame := tt.Image()
+		y := int(first.Y + 4)
+		return frame.RGBAAt(int(first.X+first.W+6), y).R > frame.RGBAAt(int(center(last).X), y).R
+	}
+	tt.Press(center(last), 0)
+	tt.MoveTo(ui.Point{X: last.X, Y: center(last).Y})
+	tt.Advance(17 * time.Millisecond)
+	end := center(first)
+	end.X += 22
+	tt.MoveTo(end)
+	if !covered() {
+		t.Fatal("lens did not follow the pointer")
+	}
+	tt.Release(end)
+	if selected.Peek() != 0 || !covered() {
+		t.Fatal("release must select First without snapping the lens to the edge")
+	}
+	tt.Advance(time.Second)
+	if covered() {
+		t.Fatal("lens did not settle on First")
+	}
+}
+
 func TestSegmentLargeLabelAndDrag(t *testing.T) {
 	for _, control := range []func(string, *ui.Signal[int], []string) ui.Element{Segmented, CompactSegmented} {
 		for _, direction := range []ui.Direction{ui.LeftToRight, ui.RightToLeft} {

@@ -5,7 +5,7 @@ description: Builds accessible, keyboard-navigable native interfaces with MyGo 1
 
 # Build native UI with MyGo and mygo-ui-sdk
 
-Use `github.com/egoist/mygo/ui` and `github.com/egoist/mygo/style` from the project's pinned module. These examples use MyGo `v1.0.0-beta.2`. Read the fixed version's migration guide when upgrading an older project.
+Use `github.com/egoist/mygo/ui` and `github.com/egoist/mygo/style` from the project's pinned module. These examples use MyGo `v1.0.0-beta.11`. Read the fixed version's migration guide when upgrading an older project.
 
 ## Read first
 

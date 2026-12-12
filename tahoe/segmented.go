@@ -224,6 +224,8 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 				},
 			}, func(result behaviors.TrackDragResult) {
 				if result.WasDrag {
+					// Snap from the displayed position without flinging past the selected segment.
+					x.Stop()
 					skipClick = true
 					c.After(0, func() { skipClick = false })
 					next := ui.Untrack(func() int { return visual(nearestSlot(geometry.Peek(), result.Pos)) })

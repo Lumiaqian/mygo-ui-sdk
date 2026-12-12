@@ -1,6 +1,6 @@
 # mygo-ui skill
 
-Guidance for MyGo v1.0.0-beta.2 and github.com/Lumiaqian/mygo-ui-sdk.
+Guidance for MyGo v1.0.0-beta.11 and github.com/Lumiaqian/mygo-ui-sdk.
 
 - [Skill rules](SKILL.md)
 - [Tahoe components and layout recipes](references/tahoe.md)
@@ -9,7 +9,7 @@ Guidance for MyGo v1.0.0-beta.2 and github.com/Lumiaqian/mygo-ui-sdk.
 - [Retained state, keys and focus](references/state-and-keys.md)
 - [Accessibility, clipping and snapshots](references/testing-and-a11y.md)
 - [Localization and menus](references/localization-and-menus.md)
-- [Upstream migration guide](https://github.com/egoist/mygo/blob/v1.0.0-beta.2/docs/ui/migration.md)
-- [Upstream Tester guide](https://github.com/egoist/mygo/blob/v1.0.0-beta.2/docs/ui/testing.md)
+- [Upstream migration guide](https://github.com/egoist/mygo/blob/v1.0.0-beta.11/docs/ui/migration.md)
+- [Upstream Tester guide](https://github.com/egoist/mygo/blob/v1.0.0-beta.11/docs/ui/testing.md)
 
 A view mounts once. Bind changing values to signals or functions. Style with github.com/egoist/mygo/style. Keep localized labels separate from keys. Test the minimum window at 150% in English, audit all supported modes and inspect native window behavior separately.
