@@ -23,8 +23,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
       - name: Prepare Linux text rendering
@@ -52,8 +52,10 @@ jobs:
           printf 'FONTCONFIG_FILE=%s\n' "$sdk_font_config" >> "$GITHUB_ENV"
           FONTCONFIG_FILE="$sdk_font_config" fc-match -f '%{family}\n' 'system-ui:lang=en'
           FONTCONFIG_FILE="$sdk_font_config" fc-match -f '%{family}\n' ':lang=zh-cn'
-      - name: Vet
-        run: go vet ./...
+      - name: Go vet and MyGo UI checks
+        run: |
+          version=$(go list -m -f '{{.Version}}' github.com/egoist/mygo)
+          go run "github.com/egoist/mygo/cmd/mygo@$version" vet .
       - name: Test without CGO
         run: CGO_ENABLED=0 go test -count=1 ./...
       - name: Test

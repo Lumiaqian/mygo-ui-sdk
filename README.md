@@ -115,4 +115,4 @@ TAHOE_SNAPSHOTS="$PWD/snapshots" go test -count=1 ./examples/tahoe
 
 在英文、150% `TextScale` 和应用最小窗体下执行 `AssertNoClip`，同时复核实际截图。`AccessInfo.Bounds` 描述节点的可见交集，部分裁切的节点仍可为 `Offscreen=false`。用扩宽扩高的参考和 `Element.Truncated()` 一起核对，逐个声明允许的省略和滚动裁切。真实窗口需要另外验证原生标题栏、鼠标、焦点和玻璃效果。[测试指引](skills/mygo-ui/references/testing-and-a11y.md)
 
-[CI](.github/workflows/ci.yml) 在 Linux 和 macOS 运行 `go vet`、无 CGO 测试和竞态测试。
+[CI](.github/workflows/ci.yml) 在 Linux 和 macOS 运行固定版本的 `mygo vet`（包含 `go vet ./...`）、无 CGO 测试和竞态测试。
