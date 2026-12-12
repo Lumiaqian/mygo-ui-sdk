@@ -1,6 +1,6 @@
 # mygo-ui-sdk
 
-Retained native UI helpers for github.com/egoist/mygo v1.0.0-beta.2.
+Retained native UI helpers for github.com/egoist/mygo v1.0.0-beta.11.
 
 - [README](README.md) covers the SDK, example, migration and commands.
 - [Tahoe components](tahoe) provide window headers, settings layouts, glass and signal-driven controls. Use WithThemeFunc with a Config signal for live appearance, accent and glass changes.
@@ -8,7 +8,7 @@ Retained native UI helpers for github.com/egoist/mygo v1.0.0-beta.2.
 - [UI testing](uitest) covers roles, names, keyboard and responsive clipping.
 - [Runnable Tahoe example](examples/tahoe) includes English and Simplified Chinese fixtures.
 - [MyGo UI skill](skills/mygo-ui/SKILL.md) links to [its index](skills/mygo-ui/llms.txt) and checklists.
-- [MyGo 1.0 migration guide](https://github.com/egoist/mygo/blob/v1.0.0-beta.2/docs/ui/migration.md) documents the pinned API.
+- [MyGo 1.0 migration guide](https://github.com/egoist/mygo/blob/v1.0.0-beta.11/docs/ui/migration.md) documents the pinned API.
 
 Use func() view builders, signals, retained event handlers and style attributes. Keep automation keys distinct from localized accessible names. Run the example's matrix and verify English at 150% text scale at the smallest supported window. AccessInfo.Bounds can be clipped even when Offscreen is false. Use CheckNoClip and Element.Truncated, with explicit exceptions for intentional overflow and ellipsis.
 
@@ -16,4 +16,4 @@ Verification commands
 
 - go test -race ./...
 - CGO_ENABLED=0 go test ./...
-- go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.2 vet .
+- go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.11 vet .

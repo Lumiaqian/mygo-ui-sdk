@@ -15,5 +15,7 @@ func Icon(name string, fallback *ui.SVG, size float32, color s.Color) ui.Element
 		}
 		return el
 	}
-	return sfsymbols.Symbol(name).Size(size).Color(color).Fallback(fallback).Element
+	// Symbol reads the theme's default font size, which Size overrides immediately.
+	symbol := ui.Untrack(func() sfsymbols.SymbolElement { return sfsymbols.Symbol(name) })
+	return symbol.Size(size).Color(color).Fallback(fallback).Element
 }
