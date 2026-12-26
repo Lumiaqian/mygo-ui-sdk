@@ -50,7 +50,7 @@ Retained + Signals · Tahoe 内容窗与玻璃控件 · 键盘与 VoiceOver · �
 | 信号绑定的选择与编辑 | `tahoe.SegmentedControl`、`Select`、`Switch`、`SwitchWithContent`、`TextInput` |
 | 反馈与操作 | `tahoe.StatusBadge`、`Primary.Button`、`IconToolControl` |
 | 无障碍与焦点 | `uitest.Audit`、`AssertAgentReady`、`AssertThemeParity`、`AssertDirectionParity`、`AssertKeyboardTabOrder`、`AssertRovingFocus` |
-| 布局与截图 | `uitest.CheckFirstScreen`、`CheckNoClip`、`AssertNoClip`、`AssertResponsiveMatrix`、`SaveThemeSnapshots` |
+| 布局与截图 | `uitest.CheckFirstScreen`、`CheckNoClip`、`AssertNoClip`、`AssertResponsiveMatrix`、`SaveThemeSnapshots`、`Compare` |
 
 ## 🚀 快速开始
 
