@@ -11,7 +11,7 @@ Mount the same retained view with `ui.NewTester(view, width, height)`. Use `ui.N
 
 ## Detect clipping
 
-`AccessInfo.Bounds` is a clipped intersection. A partially visible node can retain `Offscreen=false`, so an assertion that `X+W <= windowWidth` can pass on a clipped button.
+`AccessInfo.Bounds` is a clipped intersection. Compare it with the same node's `UnclippedBounds` from `tt.AccessAll()`. Follow `ParentID` to the ancestor's `ID` to identify intentional scrolling. A partially visible node can retain `Offscreen=false`, so an assertion that `X+W <= windowWidth` can pass on a clipped button.
 
 ```go
 var cut ui.Reader[bool]
