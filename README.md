@@ -27,7 +27,7 @@ Retained + Signals · Tahoe 内容窗与玻璃控件 · 键盘与 VoiceOver · �
 - `PanelHeader` 按窗口几何中心布置标题，为原生窗口按钮和右侧内容预留空间。标题放不下时采用起始对齐并单行省略。使用 `PanelHeaderWith` 和 `HeaderLeading` 可显式选择起始对齐。
 - `GroupedList` 在一张卡片内排列任意高度的设置行。可设置标题、页脚和分隔线的起止缩进，RTL 下自动镜像，传入 nil 可省略条件行。
 - `SwitchWithContent` 保留整行的开关角色、拖动和键盘操作。用回调添加图标与副标题，传入独立的无障碍名称。
-- `SegmentedControl` 用稳定 `Key` 标识控件，用本地化 `Label` 命名单选组。通过 `FillWidth` 和 `MaxWidth` 约束分段，依次减少水平内距、按文字宽度分配各段、为剩余过长文字加省略号。透镜跟随段位实际尺寸。
+- `SegmentedControl` 用稳定 `Key` 标识控件，用本地化 `Label` 命名单选组。通过 `FillWidth` 和 `MaxWidth` 约束分段，依次减少水平内距、按文字宽度分配各段、为剩余过长文字加省略号。透镜跟随段位实际尺寸。设置 `AccentSelection: true` 后，选中的分段使用主题强调色和对应的对比文字色。
 - `Select` 沿用 MyGo `SelectBase` 的鼠标、键盘与无障碍行为。弹层与触发器间隔 6 点，高亮行为无外框背景，当前选项保留勾号。
 - `SettingsSection`、`FormRow` 和 `ScrollBody` 提供行分隔、统一对齐、窄窗堆叠、外侧滚动条和底部安全留白。
 - `Switch` 与分段在按住、拖动、松手回弹时保持连续，并响应减少动态效果。静止开关旋钮为纯白，深色分段保持可辨识的选中透镜。`GlassGroup` 的独立玻璃面板保持间隙。`TextInput` 保留深色边界。`StatusBadge` 和主按钮在高对比模式下增加描边。

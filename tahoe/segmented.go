@@ -17,6 +17,8 @@ type SegmentedOptions struct {
 	Compact    bool
 	MaxWidth   float32
 	FillWidth  bool
+	// AccentSelection uses the scoped accent and its contrasting text for the active segment.
+	AccentSelection bool
 }
 
 func Segmented(key string, selected *ui.Signal[int], labels []string) ui.Element {
@@ -187,6 +189,9 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 				s.Width(func() s.Length { return lensLength(lensWidth(geometry.Get(), shown()) + 4*swell.Get()) }),
 				s.Height(func() float32 { return h() + 4*swell.Get() }))
 			styleLens(lens, swell, func() s.Color {
+				if opts.AccentSelection {
+					return palette().Accent
+				}
 				if palette().Dark {
 					return s.RGB(96, 98, 105)
 				}
@@ -247,7 +252,12 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 					return fs() * (1 + .08*swell.Get()*max(0, 1-distance))
 				}), s.FontWeight(600), s.MinWidth(0), s.MaxWidth(s.Fill),
 					s.SingleLine(true), s.Ellipsis("…"),
-					s.TextColor(func() s.Color { return palette().Text }))
+					s.TextColor(func() s.Color {
+						if opts.AccentSelection && nearestSlot(geometry.Get(), shown()) == visual(i) {
+							return palette().AccentText
+						}
+						return palette().Text
+					}))
 			})
 		}
 	})

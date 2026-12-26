@@ -411,3 +411,25 @@ func TestSwitchDraggingCancelAndWhiteRest(t *testing.T) {
 		t.Fatal("Space did not toggle")
 	}
 }
+
+func TestAccentSelectionFollowsKeyboard(t *testing.T) {
+	tt := ui.NewTester(func() {
+		WithTheme(Config{Accent: s.RGB(0, 110, 240)}, func() {
+			SegmentedControl(ui.NewSignal(0), SegmentedOptions{Label: "Mode", Labels: []string{"Rule", "Direct"}, AccentSelection: true})
+		})
+	}, 300, 70)
+	tt.Key(0, ui.KeyTab)
+	tt.Key(0, ui.KeyRight)
+	tt.Advance(time.Second)
+	for _, label := range []string{"Rule", "Direct"} {
+		node, ok := tt.AccessNamed(label)
+		if !ok {
+			t.Fatal(label)
+		}
+		r := node.Bounds
+		pixel := tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+4))
+		if blue := int(pixel.B)-int(pixel.R) > 120; blue != node.Checked || node.Checked != (label == "Direct") {
+			t.Fatalf("%s checked=%t color=%v", label, node.Checked, pixel)
+		}
+	}
+}
