@@ -32,6 +32,7 @@ Retained + Signals · Tahoe 内容窗与玻璃控件 · 键盘与 VoiceOver · �
 
 ### 交互与验收
 
+- `behaviors.Reorder` 支持同一列表内拖放排序。`Bind` 可指定整行或拖动手柄，向上和向下按钮可复用 `Move`。只有释放到有效目标后才会交付重排副本。
 - `behaviors` 提供一维拖拽、单焦点分段、单选组、工具栏、标签导航、浮动定位和轻量关闭。
 - `uitest` 检查可访问名称、角色、重复标签、焦点、键盘漫游、角色在亮暗和左右方向中的一致性，以及视口裁切和文字省略。
 
@@ -40,7 +41,7 @@ Retained + Signals · Tahoe 内容窗与玻璃控件 · 键盘与 VoiceOver · �
 | 用途 | 入口 |
 | --- | --- |
 | 连续手势 | `behaviors.TrackDrag`、`SwitchTrack`、`SegmentedTrack` |
-| 选择与导航 | `behaviors.SegmentedGroup`、`RadioGroup`、`NavList`、`Toolbar` |
+| 选择与导航 | `behaviors.SegmentedGroup`、`RadioGroup`、`NavList`、`Toolbar`、`Reorder` |
 | 视口与关闭 | `behaviors.PlaceFloating`、`OnDismiss` |
 | 样式与作用域 | `tahoe.WithTheme`、`WithThemeFunc`、`ContentPanel`、`Card`、`GlassPanel`、`FloatingCapsule`、`GlassGroup`、`MediaGlass`、`MediaPill`、`Icon` |
 | 标题、表单与滚动 | `tahoe.PanelHeader`、`PanelHeaderWith`、`SettingsSection`、`FormRow`、`ScrollBody` |
