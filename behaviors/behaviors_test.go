@@ -294,6 +294,9 @@ func TestNavListVerticalHorizontalRTLAndTypingGuard(t *testing.T) {
 		t.Fatalf("KeyDown at end: selected=%d, want 2", selected.Peek())
 	}
 	tester.Key(0, ui.KeyHome)
+	if !tester.Focused("Library") {
+		t.Fatal("Home should also move keyboard focus to Library")
+	}
 	if selected.Peek() != 0 {
 		t.Fatalf("KeyHome: selected=%d, want 0", selected.Peek())
 	}
@@ -328,6 +331,9 @@ func TestNavListVerticalHorizontalRTLAndTypingGuard(t *testing.T) {
 	hTester.Frame()
 	hTester.Key(0, ui.KeyTab)
 	hTester.Key(0, ui.KeyLeft)
+	if !hTester.Focused("Playlist") {
+		t.Fatal("RTL left should move keyboard focus to Playlist")
+	}
 	if hSel.Peek() != 1 {
 		t.Fatalf("RTL KeyLeft: hSel=%d, want 1", hSel.Peek())
 	}

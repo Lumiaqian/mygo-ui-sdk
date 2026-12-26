@@ -2,6 +2,10 @@
 
 The SDK uses the public retained MyGo UI API. Apply styling with `github.com/egoist/mygo/style`.
 
+## Tab navigation
+
+`NavList` moves focus and selection together on arrows and Home/End. It respects horizontal RTL direction and leaves editing keys to text inputs inside tabs.
+
 ## Pointer and selection
 
 `TrackDrag(el, rest, opts, onEnd)` follows a primary pointer press and reports drag state as a reader. It uses window coordinates and clamps to the fixed or reactive bounds. `onEnd` receives the completed release and `WasDrag`, while cancellation just clears the gesture.
