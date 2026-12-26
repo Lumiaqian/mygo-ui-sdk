@@ -46,3 +46,26 @@ func TestGroupedListDividerTracksDirection(t *testing.T) {
 		}
 	}
 }
+
+func TestSwitchWithContentKeepsSingleAction(t *testing.T) {
+	on := ui.NewSignal(false)
+	changes := 0
+	v := ui.NewTester(func() {
+		tahoe.SwitchWithContent("sync", on, "Sync", func() {
+			ui.Text("10 min")
+		}).OnChange(func() { changes++ })
+	}, 320, 100)
+	opts := uitest.AuditOptions{RequiredLabels: []string{"Sync"}, RequireFocusable: true}
+	uitest.AssertDirectionParity(t, v, opts)
+	uitest.AssertThemeParity(t, v, opts)
+	if err := v.Click("Sync"); err != nil || !on.Peek() || changes != 1 {
+		t.Fatal("custom switch", err, on.Peek(), changes)
+	}
+	if err := v.Focus("Sync"); err != nil {
+		t.Fatal(err)
+	}
+	v.Key(0, ui.KeySpace)
+	if on.Peek() || changes != 2 {
+		t.Fatal("Space must toggle the whole row exactly once")
+	}
+}

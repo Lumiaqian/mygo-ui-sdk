@@ -26,6 +26,7 @@ Retained + Signals · Tahoe 内容窗与玻璃控件 · 键盘与 VoiceOver · �
 - `WithTheme` 为子树和弹层提供固定配置。用 `WithThemeFunc(cfg.Get, build)` 绑定 `*ui.Signal[tahoe.Config]`，即可在保留现有控件的情况下切换外观、强调色和玻璃模式。
 - `PanelHeader` 按窗口几何中心布置标题，为原生窗口按钮和右侧内容预留空间。标题放不下时采用起始对齐并单行省略。使用 `PanelHeaderWith` 和 `HeaderLeading` 可显式选择起始对齐。
 - `GroupedList` 在一张卡片内排列任意高度的设置行。可设置标题、页脚和分隔线的起止缩进，RTL 下自动镜像，传入 nil 可省略条件行。
+- `SwitchWithContent` 保留整行的开关角色、拖动和键盘操作。用回调添加图标与副标题，传入独立的无障碍名称。
 - `SegmentedControl` 用稳定 `Key` 标识控件，用本地化 `Label` 命名单选组。通过 `FillWidth` 和 `MaxWidth` 约束分段，依次减少水平内距、按文字宽度分配各段、为剩余过长文字加省略号。透镜跟随段位实际尺寸。
 - `Select` 沿用 MyGo `SelectBase` 的鼠标、键盘与无障碍行为。弹层与触发器间隔 6 点，高亮行为无外框背景，当前选项保留勾号。
 - `SettingsSection`、`FormRow` 和 `ScrollBody` 提供行分隔、统一对齐、窄窗堆叠、外侧滚动条和底部安全留白。
@@ -46,7 +47,7 @@ Retained + Signals · Tahoe 内容窗与玻璃控件 · 键盘与 VoiceOver · �
 | 视口与关闭 | `behaviors.PlaceFloating`、`OnDismiss` |
 | 样式与作用域 | `tahoe.WithTheme`、`WithThemeFunc`、`ContentPanel`、`Card`、`GlassPanel`、`FloatingCapsule`、`GlassGroup`、`MediaGlass`、`MediaPill`、`Icon` |
 | 标题、表单与滚动 | `tahoe.PanelHeader`、`PanelHeaderWith`、`SettingsSection`、`GroupedList`、`FormRow`、`ScrollBody` |
-| 信号绑定的选择与编辑 | `tahoe.SegmentedControl`、`Select`、`Switch`、`TextInput` |
+| 信号绑定的选择与编辑 | `tahoe.SegmentedControl`、`Select`、`Switch`、`SwitchWithContent`、`TextInput` |
 | 反馈与操作 | `tahoe.StatusBadge`、`Primary.Button`、`IconToolControl` |
 | 无障碍与焦点 | `uitest.Audit`、`AssertAgentReady`、`AssertThemeParity`、`AssertDirectionParity`、`AssertKeyboardTabOrder`、`AssertRovingFocus` |
 | 布局与截图 | `uitest.CheckFirstScreen`、`CheckNoClip`、`AssertNoClip`、`AssertResponsiveMatrix`、`SaveThemeSnapshots` |

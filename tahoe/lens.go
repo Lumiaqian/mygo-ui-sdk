@@ -10,6 +10,13 @@ import (
 )
 
 func Switch(key string, on *ui.Signal[bool], label string) ui.Element {
+	return SwitchWithContent(key, on, label, nil)
+}
+
+// SwitchWithContent keeps the accessible label and the whole row's switch
+// behavior while letting callers draw a custom leading icon or subtitle.
+// The content should be non-interactive. Nil uses the standard text label.
+func SwitchWithContent(key string, on *ui.Signal[bool], label string, content func()) ui.Element {
 	palette := paletteReader()
 	prefs := ui.Current().Preferences
 	const travel = float32(22)
@@ -25,8 +32,12 @@ func Switch(key string, on *ui.Signal[bool], label string) ui.Element {
 	followLens(x, track.Target, func() bool { d := track.Drag.Get(); return d.Active && d.WasDrag })
 	swell := lensSwell(pressed, x, track.Target, prefs)
 	row.Children(func() {
-		ui.Text(label).Style(s.FontSize(textSize(12.5)), s.Grow(1), s.Basis(0), s.MinWidth(0),
-			s.TextColor(func() s.Color { return palette().Text }))
+		if content != nil {
+			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Gap(10)).Children(content)
+		} else {
+			ui.Text(label).Style(s.FontSize(textSize(12.5)), s.Grow(1), s.Basis(0), s.MinWidth(0),
+				s.TextColor(func() s.Color { return palette().Text }))
+		}
 		box := ui.Box().Style(s.Width(48), s.Height(26), s.Radius(13), s.Shrink(0),
 			s.Background(func() s.Color {
 				p := palette()
