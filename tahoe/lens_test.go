@@ -433,3 +433,39 @@ func TestAccentSelectionFollowsKeyboard(t *testing.T) {
 		}
 	}
 }
+
+// The selected label must remain readable if the app changes its accent
+// while the control is mounted, including near-white custom accents.
+func TestSegmentLabelContrastsWithLiveAccent(t *testing.T) {
+	cfg := ui.NewSignal(Config{Accent: s.RGB(252, 245, 194)})
+	tt := ui.NewTester(func() {
+		WithThemeFunc(cfg.Get, func() {
+			SegmentedControl(ui.NewSignal(0), SegmentedOptions{
+				Label: "View", Labels: []string{"Library", "Tags"}, AccentSelection: true,
+			})
+		})
+	}, 270, 60)
+	for _, light := range []bool{true, false} {
+		if !light {
+			cfg.Set(Config{Accent: s.RGB(20, 38, 62)})
+		}
+		tt.Advance(time.Second)
+		node, ok := tt.AccessNamed("Library")
+		if !ok {
+			t.Fatal("missing selected label")
+		}
+		r, frame := node.Bounds, tt.Image()
+		visible := false
+		for y := int(r.Y) + 5; y < int(r.Y+r.H)-5; y++ {
+			for x := int(r.X) + 10; x < int(r.X+r.W)-10; x++ {
+				p := frame.RGBAAt(x, y)
+				if (light && p.G < 105) || (!light && p.G > 160) {
+					visible = true
+				}
+			}
+		}
+		if !visible {
+			t.Fatalf("no contrasting text in selected area %v, light accent %t", r, light)
+		}
+	}
+}

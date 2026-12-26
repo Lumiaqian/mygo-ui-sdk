@@ -254,7 +254,7 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 					s.SingleLine(true), s.Ellipsis("…"),
 					s.TextColor(func() s.Color {
 						if opts.AccentSelection && nearestSlot(geometry.Get(), shown()) == visual(i) {
-							return palette().AccentText
+							return segmentInk(palette().Accent)
 						}
 						return palette().Text
 					}))
@@ -262,6 +262,22 @@ func SegmentedControl(selected *ui.Signal[int], opts SegmentedOptions) ui.Elemen
 		}
 	})
 	return track
+}
+
+// segmentInk picks the higher-contrast of black and white using the
+// accent's relative luminance. Their contrast ratios meet at sqrt(.0525)-.05.
+func segmentInk(accent s.Color) s.Color {
+	linear := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= .04045 {
+			return x / 12.92
+		}
+		return math.Pow((x+.055)/1.055, 2.4)
+	}
+	if .2126*linear(accent.R)+.7152*linear(accent.G)+.0722*linear(accent.B) > math.Sqrt(.0525)-.05 {
+		return s.RGB(0, 0, 0)
+	}
+	return s.RGB(255, 255, 255)
 }
 
 func nearestSlot(slots []segmentSlot, x float32) int {
