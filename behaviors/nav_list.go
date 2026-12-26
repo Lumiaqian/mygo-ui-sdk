@@ -14,6 +14,7 @@ type NavListOptions struct {
 type NavListParts struct {
 	Root ui.Element
 	sel  *ui.Signal[int]
+	tabs []ui.Element
 }
 
 // NavList exposes RoleTabList and RoleTab, with directional selection while
@@ -29,7 +30,7 @@ func NavList(selected *ui.Signal[int], count int, opts NavListOptions) NavListPa
 	}
 	root := orientedContainer(orient).Role(ui.RoleTabList).Orientation(orient).
 		Label(opts.Label).Disabled(opts.Disabled)
-	parts := NavListParts{Root: root, sel: selected}
+	parts := NavListParts{Root: root, sel: selected, tabs: make([]ui.Element, max(count, 0))}
 	if !opts.Disabled && count > 0 {
 		root.OnKey(func(ev ui.KeyEvent) bool {
 			if ev.Mods != 0 || c.FocusTakesText() {
@@ -59,7 +60,11 @@ func NavList(selected *ui.Signal[int], count int, opts NavListOptions) NavListPa
 			if opts.Wrap {
 				index = (index + count) % count
 			}
-			parts.selectIndex(clampInt(index, 0, count-1))
+			index = clampInt(index, 0, count-1)
+			if tab := parts.tabs[index]; tab.Valid() {
+				tab.Focus()
+			}
+			parts.selectIndex(index)
 			return true
 		})
 	}
@@ -68,9 +73,13 @@ func NavList(selected *ui.Signal[int], count int, opts NavListOptions) NavListPa
 
 // Item makes a focusable tab and binds its selected state.
 func (n NavListParts) Item(index int, label string) ui.Element {
-	return ui.ButtonBase().Role(ui.RoleTab).Label(label).
+	tab := ui.ButtonBase().Role(ui.RoleTab).Label(label).
 		AccessSelected(func() bool { return n.sel.Get() == index }).
 		OnClick(func() { n.selectIndex(index) })
+	if index >= 0 && index < len(n.tabs) {
+		n.tabs[index] = tab
+	}
+	return tab
 }
 
 // Selected returns the reactive selection.

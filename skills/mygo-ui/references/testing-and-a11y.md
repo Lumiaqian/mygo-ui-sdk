@@ -9,9 +9,13 @@ Mount the same retained view with `ui.NewTester(view, width, height)`. Use `ui.N
 - Give the editor its own `Label` even when a separate visible row text names the setting. Exercise editing and the relevant shortcuts while it holds focus.
 - Use `tt.AccessNamed`, `tt.AccessByRole` and `uitest.Snapshot` to inspect semantics. Pointer regressions should use actual hit tests such as `tt.ClickAt(ui.Point{X: x, Y: y})` and `tt.Press`/`MoveTo`/`Release`. Verify the resulting state and focus.
 
+## Screenshot comparison
+
+Use `uitest.Compare(reference, tt.Image(), 16)` on equal-size viewports with the same fixture, scale and appearance. Check its error first. Changed counts pixels where any channel exceeds the tolerance. Mean uses all RGB channels on a 0–255 scale after compositing over white. Inspect differences visually and verify behavior with real clicks and keys.
+
 ## Detect clipping
 
-`AccessInfo.Bounds` is a clipped intersection. A partially visible node can retain `Offscreen=false`, so an assertion that `X+W <= windowWidth` can pass on a clipped button.
+`AccessInfo.Bounds` is a clipped intersection. Compare it with the same node's `UnclippedBounds` from `tt.AccessAll()`. Follow `ParentID` to the ancestor's `ID` to identify intentional scrolling. A partially visible node can retain `Offscreen=false`, so an assertion that `X+W <= windowWidth` can pass on a clipped button.
 
 ```go
 var cut ui.Reader[bool]

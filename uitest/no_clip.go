@@ -65,14 +65,6 @@ type clipNode struct {
 
 func clipNodes(t *ui.Tester) []clipNode {
 	visible := t.AccessAll()
-	fullByName := make(map[ClipTarget][]ui.Rect)
-	for _, n := range t.Access().Nodes {
-		if n.Label != "" {
-			key := ClipTarget{Role: n.Role, Name: n.Label}
-			b := n.Bounds
-			fullByName[key] = append(fullByName[key], ui.Rect{X: float32(b.X), Y: float32(b.Y), W: float32(b.W), H: float32(b.H)})
-		}
-	}
 	counts := make(map[ClipTarget]int)
 	nodes := make([]clipNode, 0, len(visible))
 	for _, n := range visible {
@@ -85,15 +77,8 @@ func clipNodes(t *ui.Tester) []clipNode {
 		if !(InteractiveRole(n.Role) || n.Focusable || n.Role == ui.RoleText || n.Role == ui.RoleHeading) {
 			continue
 		}
-		boxes := fullByName[target]
 		target.Occurrence = occurrence
-		node := clipNode{target: target, seen: n, full: n.Bounds}
-		// AccessAll describes the visible intersection. The same tree's
-		// public native nodes describe the box before that intersection.
-		if occurrence < len(boxes) {
-			node.full = boxes[occurrence]
-		}
-		nodes = append(nodes, node)
+		nodes = append(nodes, clipNode{target: target, seen: n, full: n.UnclippedBounds})
 	}
 	return nodes
 }
